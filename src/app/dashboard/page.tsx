@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { Footer } from "@/components/ui/large-name-footer";
 
-export const dynamic = 'force-dynamic'; // prevent static caching
+export const dynamic = 'force-dynamic'; 
 
 export default async function Page() {
   try {

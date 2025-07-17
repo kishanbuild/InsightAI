@@ -10,9 +10,6 @@ import {
 } from "@/components/ui/toast"
 import { useToast } from "@/components/ui/use-toast"
 
-/**
- * Renders active toasts from the toast store.
- */
 export const Toaster: React.FC = () => {
   const { toasts } = useToast()
 

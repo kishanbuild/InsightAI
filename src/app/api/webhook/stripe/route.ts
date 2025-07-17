@@ -14,7 +14,6 @@ export async function POST(request: Request) {
     if (!stripe) {
       return new Response("Stripe is not configured", { status: 500 });
     }
-    // Stripe webhook verification with timeout protection
     event = await Promise.race([
       Promise.resolve(
         stripe.webhooks.constructEvent(
@@ -37,7 +36,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Use a switch for event type for scalability
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
@@ -78,7 +76,6 @@ export async function POST(request: Request) {
       break;
     }
     default:
-      // Log and ignore other events for now
       console.log(`[Stripe] Unhandled event type: ${event.type}`);
       break;
   }

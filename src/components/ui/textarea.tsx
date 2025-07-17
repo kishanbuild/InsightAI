@@ -2,9 +2,6 @@ import * as React from 'react';
 import TextareaAutosize, { TextareaAutosizeProps } from 'react-textarea-autosize';
 import { cn } from '@/lib/utils';
 
-/**
- * Autosizing Textarea component.
- */
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaAutosizeProps>(
   ({ className, minRows = 3, ...props }, ref) => {
     return (

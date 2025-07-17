@@ -10,7 +10,6 @@ import { createUploadthing, type FileRouter } from "uploadthing/next";
 
 const f = createUploadthing();
 
-// Middleware: Auth check and subscription fetch
 const middleware = async () => {
   console.log("[Middleware] Entered middleware function");
   try {
@@ -35,7 +34,6 @@ const middleware = async () => {
   }
 };
 
-// Main upload handler
 const onUploadComplete = async ({
   metadata,
   file,

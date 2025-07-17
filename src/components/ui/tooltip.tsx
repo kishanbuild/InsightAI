@@ -4,16 +4,12 @@ import * as React from "react"
 import * as TooltipPrimitive from "@radix-ui/react-tooltip"
 import { cn } from "@/lib/utils"
 
-/* Wrap your app or sections that need tooltips */
 const TooltipProvider = TooltipPrimitive.Provider
 
-/* The main tooltip container */
 const Tooltip = TooltipPrimitive.Root
 
-/* The element that triggers the tooltip */
 const TooltipTrigger = TooltipPrimitive.Trigger
 
-/* The tooltip content itself */
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>

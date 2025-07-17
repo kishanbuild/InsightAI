@@ -36,7 +36,7 @@ export default function Navbar() {
   }, [])
 
   React.useEffect(() => {
-    setMenuState(false) // Close menu on route change
+    setMenuState(false)
   }, [pathname])
 
   return (
@@ -50,7 +50,6 @@ export default function Navbar() {
         >
 
           <div className="relative flex flex-wrap items-center justify-between gap-6 py-3 lg:gap-0 lg:py-4">
-            {/* Logo & Mobile Button */}
             <div className="flex w-full justify-between lg:w-auto">
               <Link
                 href="/"
@@ -75,7 +74,6 @@ export default function Navbar() {
               </button>
             </div>
 
-            {/* Desktop Menu */}
             <div className="absolute inset-0 m-auto hidden size-fit lg:block">
               <ul className="flex gap-8 text-sm">
                 {menuItems.map((item, index) => (
@@ -91,7 +89,6 @@ export default function Navbar() {
               </ul>
             </div>
 
-            {/* Mobile Menu + Auth Buttons */}
             <div className="bg-background dark:bg-background group-data-[state=active]:block lg:group-data-[state=active]:flex mb-6 hidden w-full flex-wrap items-center justify-end space-y-8 rounded-3xl border border-border dark:border-border p-6 shadow-2xl shadow-zinc-300/20 dark:shadow-zinc-950/40 md:flex-nowrap lg:m-0 lg:flex lg:w-fit lg:gap-6 lg:space-y-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none dark:shadow-none dark:lg:bg-transparent">
               <div className="lg:hidden">
                 <ul className="space-y-6 text-base">

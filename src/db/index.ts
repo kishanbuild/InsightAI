@@ -16,7 +16,6 @@ export const db = prisma;
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
-// Health check utility for robust backend
 export async function checkDbHealth() {
   try {
     await db.$connect();

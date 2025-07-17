@@ -4,7 +4,7 @@ import * as React from "react";
 interface GradientTextProps extends React.HTMLAttributes<HTMLDivElement> {
   colors?: string[];
   animationSpeed?: number;
-  asBackground?: boolean; // ← NEW: for background gradient (e.g., buttons)
+  asBackground?: boolean;
 }
 
 export function GradientText({
@@ -12,7 +12,7 @@ export function GradientText({
   className,
   colors = ["#7182ff", "#4ae070", "#3cff52"],
   animationSpeed = 4,
-  asBackground = false, // ← NEW
+  asBackground = false, 
   ...props
 }: GradientTextProps) {
   const gradient = `radial-gradient(circle, ${colors.join(", ")})`;
@@ -23,13 +23,11 @@ export function GradientText({
     animationDuration: `${animationSpeed}s`,
     ...(asBackground
       ? {
-          // For button backgrounds
           backgroundClip: "border-box",
           color: "white",
         }
       : {
-          // For text
-          backgroundClip: "text",
+         backgroundClip: "text",
           WebkitBackgroundClip: "text",
           color: "transparent",
           WebkitTextFillColor: "transparent",

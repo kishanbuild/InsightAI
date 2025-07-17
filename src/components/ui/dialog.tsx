@@ -6,19 +6,10 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * Dialog root.
- */
 const Dialog = DialogPrimitive.Root;
 
-/**
- * Dialog trigger button.
- */
 const DialogTrigger = DialogPrimitive.Trigger;
 
-/**
- * Dialog overlay backdrop.
- */
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
@@ -34,9 +25,6 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-/**
- * Dialog content area.
- */
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -64,9 +52,6 @@ const DialogContent = React.forwardRef<
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
-/**
- * Dialog header container.
- */
 const DialogHeader = ({
   className,
   ...props
@@ -78,9 +63,6 @@ const DialogHeader = ({
 );
 DialogHeader.displayName = "DialogHeader";
 
-/**
- * Dialog footer container.
- */
 const DialogFooter = ({
   className,
   ...props
@@ -95,9 +77,6 @@ const DialogFooter = ({
 );
 DialogFooter.displayName = "DialogFooter";
 
-/**
- * Dialog title element.
- */
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
@@ -110,9 +89,6 @@ const DialogTitle = React.forwardRef<
 ));
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
-/**
- * Dialog description text.
- */
 const DialogDescription = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Description>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>

@@ -1,6 +1,5 @@
 declare module 'pdf-parse' {
-  // For performance, ensure PDFData is serializable and minimal
-  export interface PDFData {
+    export interface PDFData {
     numpages: number;
     numrender: number;
     info: Record<string, unknown>;
@@ -9,7 +8,6 @@ declare module 'pdf-parse' {
     version: string;
   }
 
-  // Utility: type guard for PDFData
   export function isPDFData(data: unknown): data is PDFData {
     return (
       typeof data === 'object' &&

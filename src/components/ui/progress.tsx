@@ -7,9 +7,6 @@ import { cn } from '@/lib/utils';
 type ProgressProps = React.ComponentPropsWithoutRef<
   typeof ProgressPrimitive.Root
 > & {
-  /**
-   * Optional additional class for the indicator color
-   */
   indicatorColor?: string;
 };
 
@@ -26,7 +23,6 @@ const Progress = React.forwardRef<
     },
     ref
   ) => {
-    // Convert null to 0 safely
     const numericValue = value ?? 0;
     const safeValue = Math.max(0, Math.min(100, numericValue));
 

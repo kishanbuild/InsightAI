@@ -28,7 +28,6 @@ import {
 import { Input } from './ui/input';
 import { useToast } from './ui/use-toast';
 
-// ✅ FIXED: use minified worker from CDN
 pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
 
 interface PdfRendererProps {
@@ -52,33 +51,44 @@ const PdfRenderer: FC<PdfRendererProps> = ({ url }) => {
 
   const { width, ref, height } = useResizeDetector();
 
-  // ✅ FETCH PDF AS BLOB SAFELY
   useEffect(() => {
-    setLoading(true);
-    setError(null);
-    setPdfBlob(null);
+    const fetchPdf = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        setPdfBlob(null);
 
-    fetch(url)
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Failed to fetch PDF');
-        const contentType = res.headers.get('content-type');
-        if (!contentType?.includes('application/pdf')) {
-          throw new Error('Not a valid PDF');
+        const res = await fetch(url, {
+          headers: {
+            'Accept': 'application/pdf',
+          },
+          cache: 'no-cache'
+        });
+
+        if (!res.ok) {
+          throw new Error(`Failed to fetch PDF: ${res.status} ${res.statusText}`);
         }
-        return res.blob();
-      })
-      .then((blob) => {
+
+        const blob = await res.blob();
+
+        const arr = new Uint8Array(await blob.arrayBuffer()).subarray(0, 4);
+        const header = String.fromCharCode(...arr);
+        if (header !== '%PDF') {
+          throw new Error('Invalid PDF format');
+        }
+
         setPdfBlob(blob);
-        setLoading(false);
-      })
-      .catch((err) => {
+      } catch (err) {
         console.error('PDF Fetch Error:', err);
-        setError(err.message || 'Unknown error');
+        setError(err instanceof Error ? err.message : 'Failed to load PDF');
+      } finally {
         setLoading(false);
-      });
+      }
+    };
+
+    fetchPdf();
   }, [url]);
 
-  // ✅ PAGE INPUT VALIDATION
   const CustomPageValidator = z.object({
     page: z.string().refine((num) => Number(num) > 0 && Number(num) <= (numPages ?? 1)),
   });
@@ -104,7 +114,6 @@ const PdfRenderer: FC<PdfRendererProps> = ({ url }) => {
 
   return (
     <div className="w-full bg-white rounded-md shadow flex flex-col items-center">
-      {/* HEADER */}
       <div className="h-14 w-full border-b border-zinc-200 flex items-center justify-between px-2">
         <div className="flex items-center gap-1.5">
           <Button
@@ -154,7 +163,6 @@ const PdfRenderer: FC<PdfRendererProps> = ({ url }) => {
         </div>
 
         <div className="space-x-2">
-          {/* Zoom Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="gap-1.5" aria-label="zoom">
@@ -172,7 +180,6 @@ const PdfRenderer: FC<PdfRendererProps> = ({ url }) => {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Rotate */}
           <Button
             variant="ghost"
             aria-label="rotate 90 degrees"
@@ -181,12 +188,10 @@ const PdfRenderer: FC<PdfRendererProps> = ({ url }) => {
             <RotateCw className="h-4 w-4" />
           </Button>
 
-          {/* Fullscreen */}
           <PdfFullscreen fileUrl={url} />
         </div>
       </div>
 
-      {/* PDF BODY */}
       <div className="flex-1 w-full max-h-screen">
         <SimpleBar autoHide={false} className="max-h-[calc(100vh-10rem)]">
           <div ref={ref} className="h-full flex justify-center">

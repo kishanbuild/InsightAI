@@ -15,7 +15,6 @@ type ExtendedText = {
 
 export type ExtendedMessage = OmitText & ExtendedText;
 
-// Utility: type guard for ExtendedMessage
 export function isExtendedMessage(msg: unknown): msg is ExtendedMessage {
   return typeof msg === 'object' && msg !== null && 'text' in msg;
 }

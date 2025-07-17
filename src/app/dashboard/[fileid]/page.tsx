@@ -5,7 +5,13 @@ import { notFound, redirect } from "next/navigation";
 
 import ClientWrapper from "./ClientWrapper";
 
-export default async function Page({ params }: { params: { fileid: string } }) {
+type PageProps = {
+  params: { fileid: string };
+  searchParams?: { [key: string]: string | string[] | undefined };
+};
+
+export default async function Page(props: PageProps) {
+  const { params } = props;
   try {
     const { fileid } = params;
 
@@ -46,7 +52,6 @@ export default async function Page({ params }: { params: { fileid: string } }) {
 
     console.log("[Page] File found", { file });
 
-    // Use the actual file.url from the database
     const fileUrl = file.url;
 
     return (

@@ -458,8 +458,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Pricing Section */}
-
       <PricingComponent />
 
       <section className="mt-32 mb-20">

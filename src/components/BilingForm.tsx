@@ -42,7 +42,7 @@ const BillingForm: FC<BillingFormProps> = ({ subscriptionPlan }) => {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          createStripeSession({ isYearly: false }); // Default to monthly for billing page
+          createStripeSession({ isYearly: false });
         }}
         className="mt-12"
       >

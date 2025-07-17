@@ -45,7 +45,6 @@ export const appRouter = router({
 
   getUserFiles: privateProcedure.query(async ({ ctx }) => {
     const { userId } = ctx;
-    // Use a lean query for performance
     return await db.file.findMany({
       where: { userId },
       select: {
@@ -80,7 +79,6 @@ export const appRouter = router({
 
     if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
 
-    // If Stripe is disabled for development, return a mock URL
     if (!stripe) {
       return { url: billingUrl };
     }
@@ -159,7 +157,6 @@ export const appRouter = router({
       const { fileId, cursor } = input;
       const limit = input.limit ?? INFINITE_QUERY_LIMIT;
 
-      // Use indexed query for performance
       const file = await db.file.findFirst({
         where: { id: fileId, userId },
         select: { id: true },
@@ -214,7 +211,6 @@ export const appRouter = router({
 
       console.log("[getFile] Fetching file details", { key, userId });
 
-      // Use indexed query for performance
       const file = await db.file.findFirst({
         where: { key, userId },
         select: {
@@ -254,7 +250,6 @@ export const appRouter = router({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }: { ctx: { userId: string; user: unknown }; input: { id: string } }) => {
       const { userId } = ctx;
-      // Use indexed query for performance
       const file = await db.file.findFirst({
         where: { id: input.id, userId },
         select: { id: true },

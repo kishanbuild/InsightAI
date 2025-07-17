@@ -13,8 +13,6 @@ const isAuth = middleware(async (opts) => {
   if (!userId) {
     throw new TRPCError({ code: 'UNAUTHORIZED' });
   }
-
-  // Optionally: load full user object
   const user = await currentUser();
 
   return opts.next({

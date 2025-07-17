@@ -22,7 +22,6 @@ const Messages: FC<MessagesProps> = ({ fileId }) => {
       },
       {
         getNextPageParam: (lastPage) => lastPage?.nextCursor,
-        // Removed keepPreviousData
       }
     );
 

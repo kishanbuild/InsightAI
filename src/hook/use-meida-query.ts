@@ -4,7 +4,6 @@ export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
 
   useEffect(() => {
-    // Skip if window is undefined (SSR)
     if (typeof window === "undefined") return;
 
     const media = window.matchMedia(query);

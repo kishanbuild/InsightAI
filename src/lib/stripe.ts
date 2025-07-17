@@ -6,7 +6,6 @@ import { Agent } from 'https';
 
 const agent = new Agent({ keepAlive: true, maxSockets: 20 });
 
-// Disable Stripe for development
 const STRIPE_DISABLED = !process.env.STRIPE_SECRET_KEY || process.env.NODE_ENV === 'development';
 
 export const stripe = STRIPE_DISABLED 
@@ -30,7 +29,6 @@ export async function getUserSubscriptionPlan() {
     };
   }
 
-  // If Stripe is disabled, always return the Pro plan for development
   if (STRIPE_DISABLED) {
     return {
       ...PLANS[1], // Pro plan
@@ -72,7 +70,6 @@ export async function getUserSubscriptionPlan() {
       )
     : null;
 
-  // If not subscribed or plan is Free, skip Stripe logic
   if (!isSubscribed || (plan && plan.name === 'Free')) {
     return {
       ...(plan || PLANS[0]),

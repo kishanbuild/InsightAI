@@ -79,7 +79,7 @@ export function PricingComponent({
             yearlyPrice: "0",
             period: "month",
             buttonText: isSignedIn ? "Current Plan" : "Get Started Free",
-            href: isSignedIn ? "/dashboard" : null, // null means use SignInButton
+            href: isSignedIn ? "/dashboard" : null, 
             isPopular: false,
             description: "Basic plan with limited features.",
             features: PLANS.find((p) => p.slug === "free")?.features || [
@@ -92,10 +92,10 @@ export function PricingComponent({
         {
             name: "Pro",
             price: (PLANS.find((p) => p.slug === "pro")?.price.amount as number / 100).toString() || "19",
-            yearlyPrice: "15", // Show $15/month even for yearly (but total charge is $180/year)
+            yearlyPrice: "15",
             period: "month",
             buttonText: isSignedIn ? "Upgrade to Pro" : "Get Started",
-            href: isSignedIn ? null : null, // Pro plan uses TRPC or SignInButton
+            href: isSignedIn ? null : null,
             isPopular: true,
             description: "Advanced plan with more features and better AI.",
             features: PLANS.find((p) => p.slug === "pro")?.features || [
@@ -323,7 +323,6 @@ export function PricingComponent({
     );
 }
 
-// Replace any with React.ComponentType<{ className?: string }> for Icon prop
 export interface PricingItem {
   name: string;
   price: string;

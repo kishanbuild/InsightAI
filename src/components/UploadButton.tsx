@@ -32,7 +32,7 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
       console.log(`[Upload] File retrieved successfully: ${file.id}`);
       setIsUploading(false);
       setUploadProgress(0);
-      onUploadComplete?.(); // Close the modal
+      onUploadComplete?.();
       router.push(`/dashboard/${file.id}`);
     },
     onError: (error) => {
@@ -67,7 +67,6 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
     <Dropzone
       multiple={false}
       onDrop={async (acceptedFiles) => {
-        // Prevent multiple uploads
         if (isUploading) {
           console.log('[Upload] Already uploading, ignoring new drop');
           return;
@@ -89,7 +88,7 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
               description: "Please try again later",
               variant: "destructive",
             });
-            setIsUploading(false); // Reset state
+            setIsUploading(false);
             clearInterval(progressInterval);
             return;
           }
@@ -104,7 +103,7 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
               description: "Please try again later",
               variant: "destructive",
             });
-            setIsUploading(false); // Reset state
+            setIsUploading(false); 
             clearInterval(progressInterval);
             return;
           }
@@ -113,13 +112,12 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
           clearInterval(progressInterval);
           setUploadProgress(100);
 
-          // Start polling for file processing
           console.log(`[Upload] Starting file polling for key: ${key}`);
           startPolling({ key });
         } catch (error) {
           console.error('[Upload] Upload error:', error);
           clearInterval(progressInterval);
-          setIsUploading(false); // Reset state
+          setIsUploading(false); 
           setUploadProgress(0);
           toast({
             title: "Upload failed",
@@ -133,7 +131,7 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
         <div
           {...getRootProps({
             onClick: (e: React.MouseEvent) => {
-              e.stopPropagation(); // Prevent reopening file dialog
+              e.stopPropagation();
             },
           })}
           className="border h-64 m-4 border-dashed border-gray-300 rounded-lg"

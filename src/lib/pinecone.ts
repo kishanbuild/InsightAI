@@ -1,4 +1,3 @@
-// lib/pinecone.ts
 import { Pinecone } from '@pinecone-database/pinecone';
 
 const apiKey = process.env.PINECONE_API_KEY;
