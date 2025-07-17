@@ -152,22 +152,43 @@ Follow these steps to set up and run the project locally:
     ```
 
 3.  **Set up Environment Variables:**
-    Create a `.env` file in the root directory and add the following:
+    Copy `.env.example` to `.env` and update the values:
 
     ```env
-    DATABASE_URL="YOUR_NEON_DATABASE_URL"
-    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="YOUR_CLERK_PUBLISHABLE_KEY"
-    CLERK_SECRET_KEY="YOUR_CLERK_SECRET_KEY"
-    UPLOADTHING_SECRET="YOUR_UPLOADTHING_SECRET"
-    UPLOADTHING_APP_ID="YOUR_UPLOADTHING_APP_ID"
-    STRIPE_SECRET_KEY="YOUR_STRIPE_SECRET_KEY"
-    STRIPE_WEBHOOK_SECRET="YOUR_STRIPE_WEBHOOK_SECRET"
-    # Add any other API keys for LLMs if applicable
+    # Stripe Configuration
+    STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
+    STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
+
+    # Database - PostgreSQL
+    DATABASE_URL="postgresql://username:password@localhost:5432/docchat?schema=public"
+    # Alternative for development (you can use a local PostgreSQL instance or a cloud service like Supabase, Neon, etc.)
+    # DATABASE_URL="postgresql://username:password@localhost:5432/docchat_dev?schema=public"
+
+    # Clerk Authentication
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_your_clerk_publishable_key_here
+    CLERK_SECRET_KEY=sk_test_your_clerk_secret_key_here
+
+    # OpenAI
+    OPENAI_API_KEY=sk-your_openai_api_key_here
+
+    # Pinecone
+    PINECONE_API_KEY=your_pinecone_api_key_here
+    PINECONE_ENVIRONMENT=
+
+    # UploadThing
+    UPLOADTHING_TOKEN=sk_live_your_uploadthing_secret_here
+
+    # App URLs
+    NEXT_PUBLIC_APP_URL=http://localhost:3000
     ```
-    *   Get your database URL from [Neon.tech](https://neon.tech/).
-    *   Get your Clerk keys from [Clerk.com](https://clerk.com/).
-    *   Get your Uploadthing keys from [uploadthing.com](https://uploadthing.com/).
-    *   Get your Stripe keys from [Stripe Dashboard](https://dashboard.stripe.com/).
+
+    Get your API keys from:
+    *   [Neon.tech](https://neon.tech/) or any PostgreSQL provider for database
+    *   [Clerk.com](https://clerk.com/) for authentication
+    *   [OpenAI](https://platform.openai.com/) for AI capabilities
+    *   [Pinecone](https://www.pinecone.io/) for vector database
+    *   [Uploadthing](https://uploadthing.com/) for file uploads
+    *   [Stripe Dashboard](https://dashboard.stripe.com/) for payments
 
 4.  **Database Migrations & Seeding (if applicable):**
     ```bash
