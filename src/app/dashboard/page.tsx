@@ -5,7 +5,6 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { Footer } from "@/components/ui/large-name-footer";
-import { use } from "react";
 
 export const dynamic = 'force-dynamic'; // prevent static caching
 

@@ -10,8 +10,7 @@ import { Footer } from "@/components/ui/large-name-footer";
 import { TestimonialsSection } from "@/components/testimonials";
 import Navbar from "@/components/Navbar";
 import { PricingComponent } from "@/components/shared/PricingComponent";
-import { SignUpButton,useUser, UserButton } from '@clerk/nextjs';
-import { Button } from '@/components/ui/button'
+import { SignUpButton,useUser } from '@clerk/nextjs';
 
 
 
