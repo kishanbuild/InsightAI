@@ -29,11 +29,18 @@ function UploadDropzone({ isSubscribed, onUploadComplete }: UploadDropzoneProps)
 
   const { mutate: startPolling } = trpc.getFile.useMutation({
     onSuccess: (file) => {
-      console.log(`[Upload] File retrieved successfully: ${file.id}`);
-      setIsUploading(false);
-      setUploadProgress(0);
-      onUploadComplete?.();
-      router.push(`/dashboard/${file.id}`);
+      if ("id" in file) {
+        console.log(`[Upload] File retrieved successfully: ${file.id}`);
+        setIsUploading(false);
+        setUploadProgress(0);
+        onUploadComplete?.();
+        router.push(`/dashboard/${file.id}`);
+      } else {
+        console.error('[Upload] File polling returned error:', file);
+        setIsUploading(false);
+        setUploadProgress(0);
+        // Optionally show a toast here for error
+      }
     },
     onError: (error) => {
       console.error('[Upload] File polling error:', error);

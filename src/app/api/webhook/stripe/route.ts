@@ -14,21 +14,12 @@ export async function POST(request: Request) {
     if (!stripe) {
       return new Response("Stripe is not configured", { status: 500 });
     }
-    event = await Promise.race([
-      Promise.resolve(
-        stripe.webhooks.constructEvent(
-          body,
-          signature,
-          process.env.STRIPE_WEBHOOK_SECRET!
-        )
-      ) as Promise<Stripe.Event>,
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Stripe webhook verification timed out")),
-          5000
-        )
-      ),
-    ]);
+
+    event = stripe.webhooks.constructEvent(
+      body,
+      signature,
+      process.env.STRIPE_WEBHOOK_SECRET!
+    );
   } catch (err) {
     return new Response(
       `Webhook Error: ${err instanceof Error ? err.message : "Unknown Error"}`,
@@ -39,10 +30,19 @@ export async function POST(request: Request) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      if (!session.metadata?.userId) return new Response(null, { status: 200 });
-      const subscription = await stripe.subscriptions.retrieve(
-        session.subscription as string
-      );
+
+      if (!session.metadata?.userId) {
+        return new Response(null, { status: 200 });
+      }
+
+      const subscriptionId = session.subscription as string;
+
+      if (!subscriptionId) {
+        return new Response(null, { status: 200 });
+      }
+
+      const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+
       await db.user.update({
         where: { id: session.metadata.userId },
         data: {
@@ -54,13 +54,18 @@ export async function POST(request: Request) {
           ),
         },
       });
+
       break;
     }
+
     case "invoice.payment_succeeded": {
       const invoice = event.data.object as Stripe.Invoice;
+
       const subscriptionId = invoice.subscription as string;
 
-      if (!subscriptionId) return new Response(null, { status: 200 });
+      if (!subscriptionId) {
+        return new Response(null, { status: 200 });
+      }
 
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
 
@@ -73,8 +78,10 @@ export async function POST(request: Request) {
           ),
         },
       });
+
       break;
     }
+
     default:
       console.log(`[Stripe] Unhandled event type: ${event.type}`);
       break;

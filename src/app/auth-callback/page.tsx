@@ -8,7 +8,7 @@ import { trpc } from "../trpc/client";
 export default function Page() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const origin = searchParams.get("origin");
+  const origin = searchParams?.get("origin");
 
   const { data, error } = trpc.authCallback.useQuery(undefined, {
     retry: true,
