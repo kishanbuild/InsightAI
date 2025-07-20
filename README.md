@@ -557,7 +557,13 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 <div align="center">
 
 ### 🎥 **Live Application**
-![Insight AI: Demo](https://insight-ai-app.vercel.app/)
+[Insight AI: Demo](https://insight-ai-app.vercel.app/)
+
+![Insight AI Demo](/public/Hero.png)
+![Insight AI: Features](/public/Features.png)
+![Insight AI: Working](/public/file-upload-preview.jpeg)
+![Insight AI: Pricing](/public/Pricing.png)
+
 
 *Experience the power of AI-driven document intelligence*
 
