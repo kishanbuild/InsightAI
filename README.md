@@ -164,8 +164,6 @@ const aiService = {
 
 ## 🚀 **Tech Stack & Architecture**
 
-## 🚀 **Tech Stack & Architecture**
-
 <div align="center">
 
 *Carefully selected modern technologies emphasizing performance, scalability, and developer experience*
@@ -245,12 +243,12 @@ const aiService = {
 <tr>
 <td>
 
-**Pinecone Vector DB**
-[![Pinecone](https://img.shields.io/badge/Pinecone-green?style=flat-square)](https://www.pinecone.io/)
+**React PDF**
+[![React](https://img.shields.io/badge/React_PDF-red?style=flat-square&logo=react)](https://react-pdf.org/)
 
 </td>
-<td>Scalable vector database for semantic search and embeddings</td>
-<td>Vector databases, semantic search, AI infrastructure</td>
+<td>Powerful PDF rendering with customization and control</td>
+<td>Document rendering, binary data handling</td>
 </tr>
 </table>
 
@@ -285,12 +283,12 @@ const aiService = {
 <tr>
 <td>
 
-**React PDF**
-[![React](https://img.shields.io/badge/React_PDF-red?style=flat-square&logo=react)](https://react-pdf.org/)
+**Pinecone Vector DB**
+[![Pinecone](https://img.shields.io/badge/Pinecone-green?style=flat-square)](https://www.pinecone.io/)
 
 </td>
-<td>Powerful PDF rendering with customization and control</td>
-<td>Document rendering, binary data handling</td>
+<td>Scalable vector database for semantic search and embeddings</td>
+<td>Vector databases, semantic search, AI infrastructure</td>
 </tr>
 </table>
 
@@ -567,7 +565,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ---
 
-## � **Future Roadmap & Innovation**
+##  **Future Roadmap & Innovation**
 
 <div align="center">
 
