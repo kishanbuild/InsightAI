@@ -1,3 +1,5 @@
+![Insight AI: Header](/public/Header.png)
+
 # Insight AI: Get the Insight from PDFs in Seconds 💬📚
 
 <div align="center">
@@ -23,6 +25,8 @@
 
 Insight AI is a **production-ready**, full-stack SaaS platform that revolutionizes document interaction using advanced AI. Built with modern web technologies and best practices, it showcases expertise in:
 
+![Insight AI Demo](/public/Hero.png)
+
 - 🔥 **Full-Stack Development** with Next.js 13 (App Router) & TypeScript
 - 🎨 **Modern UI/UX** with Tailwind CSS & Shadcn UI
 - 🔒 **Security & Authentication** with Clerk
@@ -41,6 +45,8 @@ Insight AI is a **production-ready**, full-stack SaaS platform that revolutioniz
 
 ### 🌟 Key Features
 
+![Insight AI: Features](/public/Features.png)
+
 *   **AI-Powered Conversational Interface:** Chat directly with your PDFs using natural language queries.
 *   **Instant Summarization:** Get concise, accurate summaries of lengthy documents, perfect for quick comprehension.
 *   **Concept Breakdown:** Simplify complex theories and concepts with AI-driven explanations, acting as a personal tutor.
@@ -52,9 +58,14 @@ Insight AI is a **production-ready**, full-stack SaaS platform that revolutioniz
 *   **Multi-Language Support:** Designed for future expansion to support interactions in over 100 languages.
 *   **Modern & Responsive UI:** Intuitive and visually appealing interface built with Tailwind CSS and Shadcn UI.
 
+![Insight AI: Pricing](/public/Pricing.png)
+
+
 ### 🚀 Tech Stack & Why It Rocks
 
 This project is built with a carefully selected, modern tech stack that emphasizes performance, scalability, developer experience, and maintainability:
+
+![Insight AI: Working](/public/Working.png)
 
 *   **Next.js (App Router) & React:**
     *   **Why:** Leveraged for its full-stack capabilities, enabling server-side rendering (SSR) and server components for enhanced performance, SEO, and efficient data fetching. React provides a robust component-based architecture for a dynamic user interface.
@@ -232,3 +243,5 @@ Follow these steps to set up and run the project locally:
 Feel free to reach out for collaborations or questions about my development experience and technical choices in this project.
 
 ---
+
+![Insight AI: Testimonial](/public/Testimonial.png)
