@@ -44,7 +44,6 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [scale, setScale] = useState<number>(1);
     const [rotation, setRotation] = useState<number>(0);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isFitWidth, setIsFitWidth] = useState<boolean>(false);
 
     const CustomPageValidator = z.object({
@@ -75,13 +74,11 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
         setValue('page', String(page));
     }, [setValue]);
 
-    const handleLoadError = useCallback((error: Error) => {
-        console.error('PDF load error:', error);
-        setIsLoading(false);
+    const handleLoadError = useCallback(() => {
         toast({
-            title: 'Error loading PDF',
-            description: 'Please try again later',
-            variant: 'destructive',
+            title: "Error loading PDF",
+            description: "Please try again later",
+            variant: "destructive",
         });
     }, [toast]);
 
@@ -187,7 +184,6 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
                             onLoadError={handleLoadError}
                             onLoadSuccess={({ numPages }) => {
                                 setNumPages(numPages);
-                                setIsLoading(false);
                             }}
                             file={fileUrl}
                             className="flex justify-center"
@@ -200,10 +196,8 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
                                 scale={scale}
                                 rotate={rotation}
                                 loading={<div className="flex justify-center"><Loader2 className="my-24 h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" /></div>}
-                                onRenderSuccess={() => setIsLoading(false)}
                                 onRenderError={(error) => {
                                     console.debug('Page render error (handled):', error);
-                                    setIsLoading(false);
                                 }}
                             />
                         </Document>

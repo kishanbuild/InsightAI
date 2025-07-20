@@ -50,7 +50,7 @@ export async function POST(request: Request) {
           stripeCustomerId: subscription.customer as string,
           stripePriceId: subscription.items.data[0]?.price.id,
           stripeCurrentPeriodEnd: new Date(
-            subscription.current_period_end * 1000
+            (subscription as unknown as { current_period_end: number }).current_period_end * 1000
           ),
         },
       });
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     case "invoice.payment_succeeded": {
       const invoice = event.data.object as Stripe.Invoice;
 
-      const subscriptionId = invoice.subscription as string;
+      const subscriptionId = (invoice as unknown as { subscription: string }).subscription;
 
       if (!subscriptionId) {
         return new Response(null, { status: 200 });
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
         data: {
           stripePriceId: subscription.items.data[0]?.price.id,
           stripeCurrentPeriodEnd: new Date(
-            subscription.current_period_end * 1000
+            (subscription as unknown as { current_period_end: number }).current_period_end * 1000
           ),
         },
       });
