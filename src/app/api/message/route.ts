@@ -14,6 +14,11 @@ interface MessageType {
     text: string;
 }
 
+interface FormattedMessage {
+    role: 'user' | 'assistant';
+    content: string;
+}
+
 export const POST = async (req: NextRequest) => {
     const body = await req.json();
 
@@ -82,7 +87,7 @@ export const POST = async (req: NextRequest) => {
             },
             {
                 role: 'user',
-                content: `Use the following pieces of context (or previous conversaton if needed) to answer the users question in markdown format. \nIf you don't know the answer, just say that you don't know, don't try to make up an answer.\n\n----------------\n\nPREVIOUS CONVERSATION:\n${formattedPrevMessages.map((message) => {
+                content: `Use the following pieces of context (or previous conversaton if needed) to answer the users question in markdown format. \nIf you don't know the answer, just say that you don't know, don't try to make up an answer.\n\n----------------\n\nPREVIOUS CONVERSATION:\n${formattedPrevMessages.map((message: FormattedMessage) => {
                     if (message.role === 'user') return `User: ${message.content}\n`;
                     return `Assistant: ${message.content}\n`;
                 })}\n\n----------------\n\nCONTEXT:\n${results.map((r: { pageContent: string }) => r.pageContent).join('\n\n')}\n\nUSER INPUT: ${message}`,
