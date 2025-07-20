@@ -2,7 +2,7 @@ import { db } from '@/db';
 import { currentUser } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 import ChatWrapper from '@/components/chat/ChatWrapper';
-import ClientPdfPage from './ClientPdfPage'; // <-- new client component
+import ClientPdfPage from './ClientPdfPage'; 
 
 
 export default async function Page({ params }: { params: { fileid: string } }) {

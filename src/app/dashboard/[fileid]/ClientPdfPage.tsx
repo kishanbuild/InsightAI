@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import ChatWrapper from '@/components/chat/ChatWrapper';
+import Navbar from '@/components/Navbar';
 
-// Use the PDF renderer component
 const PdfRenderer = dynamic(() => import('@/components/PdfRenderer'), { 
   ssr: false,
   loading: () => (
@@ -16,17 +16,29 @@ const PdfRenderer = dynamic(() => import('@/components/PdfRenderer'), {
 
 export default function ClientPdfPage({ file }: { file: { id: string; url: string } }) {
   return (
-    <div className="flex-1 justify-between flex flex-col h-[calc(100vh-3.5rem)]">
-      <div className="mx-auto w-full max-w-8xl grow lg:flex xl:px-2">
-        <div className="flex-1 xl:flex">
-          <div className="px-4 py-6 sm:px-6 lg:pl-8 xl:flex-1 xl:pl-6">
-            <PdfRenderer fileUrl={file.url} className="max-h-[calc(100vh-6rem)] overflow-auto" />
-          </div>
+    <div className="h-screen overflow-hidden flex flex-col">
+      {/* Fixed Navbar */}
+      <div className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200">
+        <Navbar />
+      </div>
+      
+      {/* Main Content with top padding to account for fixed navbar */}
+      <div className="flex flex-col md:flex-row flex-1 w-full overflow-hidden pt-16">
+
+      {/* PDF Viewer */}
+      <div className="w-full md:w-1/2 h-1/2 md:h-full overflow-hidden border-b md:border-b-0 md:border-r border-gray-200">
+        <div className="h-full overflow-auto px-4 py-4">
+          <PdfRenderer fileUrl={file.url} />
         </div>
-        <div className="shrink-0 flex-[0.75] border-t border-gray-200 lg:w-96 lg:border-l lg:border-t-0">
+      </div>
+
+      {/* Chat */}
+      <div className="w-full md:w-1/2 h-1/2 md:h-full overflow-hidden">
+        <div className="h-full overflow-auto px-4 py-4">
           <ChatWrapper fileId={file.id} />
         </div>
       </div>
+    </div>
     </div>
   );
 }

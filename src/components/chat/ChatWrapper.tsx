@@ -24,6 +24,13 @@ const ChatWrapper: FC<ChatWrapperProps> = ({ fileId }) => {
         }
     );
 
+    const retryProcessing = trpc.retryFileProcessing.useMutation({
+        onSuccess: () => {
+            // Refetch the status to see if it's now processing
+            window.location.reload();
+        },
+    });
+
     if (isLoading)
         return (
             <div className="relative min-h-full bg-zinc-50 flex divide-y divide-zinc-200 flex-col justify-between gap-2">
@@ -65,22 +72,42 @@ const ChatWrapper: FC<ChatWrapperProps> = ({ fileId }) => {
                     <div className="flex flex-col items-center gap-2">
                         <XCircle className="h-8 w-8 text-red-500" />
                         <h3 className="font-semibold text-xl">
-                            Too many pages in PDF
+                            PDF Processing Failed
                         </h3>
-                        <p className="text-zinc-500 text-sm">
-                            Your <span className="font-medium">Free</span> plan
-                            supports up to 5 pages per PDF.
+                        <p className="text-zinc-500 text-sm text-center max-w-sm">
+                            There was an issue processing your PDF. This might be due to:
+                            <br />• File corruption or format issues
+                            <br />• Page limit exceeded (Free plan: 5 pages)
+                            <br />• File size too large
                         </p>
-                        <Link
-                            href="/dashboard"
-                            className={buttonVariants({
-                                variant: 'secondary',
-                                className: 'mt-4',
-                            })}
-                        >
-                            <ChevronLeft className="h-3 w-3 mr-1.5" />
-                            Back
-                        </Link>
+                        <div className="flex gap-2 mt-4">
+                            <button
+                                onClick={() => retryProcessing.mutate({ fileId })}
+                                disabled={retryProcessing.isPending}
+                                className={buttonVariants({
+                                    variant: 'default',
+                                    className: 'bg-blue-600 hover:bg-blue-700',
+                                })}
+                            >
+                                {retryProcessing.isPending ? (
+                                    <>
+                                        <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
+                                        Retrying...
+                                    </>
+                                ) : (
+                                    'Retry Processing'
+                                )}
+                            </button>
+                            <Link
+                                href="/dashboard"
+                                className={buttonVariants({
+                                    variant: 'secondary',
+                                })}
+                            >
+                                <ChevronLeft className="h-3 w-3 mr-1.5" />
+                                Back
+                            </Link>
+                        </div>
                     </div>
                 </div>
                 <ChatInput isDisabled />

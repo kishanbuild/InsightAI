@@ -100,7 +100,10 @@ const onUploadComplete = async ({
     try {
       const loader = new PDFLoader(pdfBlob);
       pageLevelDocs = await loader.load();
-      console.log("[onUploadComplete] Loaded PDF into documents", { pageLevelDocs });
+      console.log("[onUploadComplete] Loaded PDF into documents", { 
+        totalDocs: pageLevelDocs.length,
+        uniquePages: new Set(pageLevelDocs.map(doc => doc.metadata.loc?.pageNumber)).size
+      });
     } catch (loaderError) {
       console.error("[onUploadComplete] Error loading PDF", { loaderError });
       await db.file.update({
@@ -121,17 +124,31 @@ const onUploadComplete = async ({
 
     console.log("[onUploadComplete] Subscription plan limits", { PLANS });
 
+    // Count actual PDF pages, not document chunks
+    const uniquePages = new Set(pageLevelDocs.map(doc => doc.metadata.loc?.pageNumber)).size;
+    const actualPageCount = uniquePages > 0 ? uniquePages : Math.ceil(pageLevelDocs.length / 10); // fallback estimation
+
+    console.log("[onUploadComplete] Page count analysis", { 
+      documentChunks: pageLevelDocs.length, 
+      actualPages: actualPageCount 
+    });
+
     const isProExceeded =
-      pageLevelDocs.length > (PLANS.find((plan) => plan.name === "Pro")?.pagesPerPdf || 50);
+      actualPageCount > (PLANS.find((plan) => plan.name === "Pro")?.pagesPerPdf || 50);
     const isFreeExceeded =
-      pageLevelDocs.length > (PLANS.find((plan) => plan.name === "Free")?.pagesPerPdf || 10);
+      actualPageCount > (PLANS.find((plan) => plan.name === "Free")?.pagesPerPdf || 10);
 
     const isExceeded =
       (subscriptionPlan.isSubscribed && isProExceeded) ||
       (!subscriptionPlan.isSubscribed && isFreeExceeded);
 
     if (isExceeded) {
-      console.error("[onUploadComplete] Upload failed due to plan limits exceeded", { pageCount: pageLevelDocs.length, subscriptionPlan });
+      console.error("[onUploadComplete] Upload failed due to plan limits exceeded", { 
+        actualPageCount, 
+        subscriptionPlan,
+        isFreeExceeded,
+        isProExceeded
+      });
       await db.file.update({
         where: { id: createdFile.id },
         data: { uploadStatus: "FAILED" },

@@ -8,13 +8,14 @@ import {
     Loader2,
     RotateCw,
     Search,
+    Maximize2,
+    Minimize2,
 } from 'lucide-react';
 import { FC, useState, useMemo, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
-import { useResizeDetector } from 'react-resize-detector';
 import SimpleBar from 'simplebar-react';
 import { z } from 'zod';
 import PdfFullscreen from './PdfFullscreen';
@@ -28,10 +29,8 @@ import {
 import { Input } from './ui/input';
 import { useToast } from './ui/use-toast';
 
-// Configure worker with local file - this must be done before any PDF operations
-if (typeof window !== 'undefined') {
-  // Use the local worker file in public directory
-  pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+if (typeof window !== 'undefined' && !pdfjs.GlobalWorkerOptions.workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 }
 
 interface PdfRendererProps {
@@ -45,9 +44,8 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [scale, setScale] = useState<number>(1);
     const [rotation, setRotation] = useState<number>(0);
-    const [renderedScale, setRenderedScale] = useState<number | null>(null);
-
-    const isLoading = renderedScale !== scale;
+    const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [isFitWidth, setIsFitWidth] = useState<boolean>(false);
 
     const CustomPageValidator = z.object({
         page: z
@@ -63,15 +61,10 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
         formState: { errors },
         setValue,
     } = useForm<TCustomPageValidator>({
-        defaultValues: {
-            page: '1',
-        },
+        defaultValues: { page: '1' },
         resolver: zodResolver(CustomPageValidator),
     });
 
-    const { width, ref } = useResizeDetector();
-
-    // Memoize options to prevent unnecessary reloads
     const documentOptions = useMemo(() => ({
         disableAutoFetch: false,
         disableStream: false,
@@ -82,9 +75,9 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
         setValue('page', String(page));
     }, [setValue]);
 
-    // Error handler for worker issues
     const handleLoadError = useCallback((error: Error) => {
         console.error('PDF load error:', error);
+        setIsLoading(false);
         toast({
             title: 'Error loading PDF',
             description: 'Please try again later',
@@ -92,18 +85,20 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
         });
     }, [toast]);
 
+    const toggleFitWidth = () => {
+        setIsFitWidth(!isFitWidth);
+    };
+
     return (
-        <div className="w-full bg-white rounded-md shadow flex flex-col items-center">
-            <div className="h-14 w-full border-b border-zinc-200 flex items-center justify-between px-2">
+        <div className="w-full bg-white dark:bg-black rounded-md shadow flex flex-col items-center h-full">
+            <div className="h-14 w-full border-b border-zinc-200 dark:border-gray-700 flex items-center justify-between px-2 flex-shrink-0 bg-white dark:bg-black">
                 <div className="flex items-center gap-1.5">
                     <Button
                         variant="ghost"
                         aria-label="previous page"
                         disabled={currentPage <= 1}
                         onClick={() => {
-                            setCurrentPage((prev) =>
-                                prev - 1 > 1 ? prev - 1 : 1
-                            );
+                            setCurrentPage((prev) => (prev - 1 > 1 ? prev - 1 : 1));
                             setValue('page', String(currentPage - 1));
                         }}
                     >
@@ -123,7 +118,7 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
                                 }
                             }}
                         />
-                        <p className="text-zinc-700 text-sm space-x-1">
+                        <p className="text-zinc-700 dark:text-gray-300 text-sm space-x-1">
                             <span>/</span>
                             <span>{numPages ?? 'x'}</span>
                         </p>
@@ -132,13 +127,9 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
                     <Button
                         variant="ghost"
                         aria-label="next page"
-                        disabled={
-                            numPages === undefined || currentPage === numPages
-                        }
+                        disabled={numPages === undefined || currentPage === numPages}
                         onClick={() => {
-                            setCurrentPage((prev) =>
-                                prev + 1 > numPages! ? numPages! : prev + 1
-                            );
+                            setCurrentPage((prev) => (prev + 1 > numPages! ? numPages! : prev + 1));
                             setValue('page', String(currentPage + 1));
                         }}
                     >
@@ -149,98 +140,71 @@ const PdfRenderer: FC<PdfRendererProps> = ({ fileUrl }) => {
                 <div className="space-x-2">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button
-                                className="gap-1.5"
-                                aria-label="zoom"
-                                variant="ghost"
-                            >
+                            <Button className="gap-1.5" aria-label="zoom" variant="ghost">
                                 <Search className="h-4 w-4" />
-                                {scale * 100}%
+                                {Math.round(scale * 100)}%
                                 <ChevronDown className="h-3 w-3 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setScale(1)}>
-                                100%
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setScale(1.5)}>
-                                150%
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setScale(2)}>
-                                200%
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setScale(2.5)}>
-                                250%
-                            </DropdownMenuItem>
+                        <DropdownMenuContent className="bg-white dark:bg-black border-gray-200 dark:border-gray-600">
+                            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((val) => (
+                                <DropdownMenuItem
+                                    key={val}
+                                    onSelect={() => setScale(val)}
+                                    className="text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                >
+                                    {val * 100}%
+                                </DropdownMenuItem>
+                            ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
 
                     <Button
                         variant="ghost"
-                        aria-label="rotate 90 degrees"
-                        onClick={() =>
-                            setRotation((prev) => {
-                                if (prev >= 270) {
-                                    return 0;
-                                } else {
-                                    return prev + 90;
-                                }
-                            })
-                        }
+                        aria-label="rotate"
+                        onClick={() => setRotation((prev) => (prev >= 270 ? 0 : prev + 90))}
                     >
                         <RotateCw className="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                        variant="ghost"
+                        aria-label="toggle fit width"
+                        onClick={toggleFitWidth}
+                    >
+                        {isFitWidth ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                     </Button>
 
                     <PdfFullscreen fileUrl={fileUrl} />
                 </div>
             </div>
-            <div className="flex-1 w-full max-h-screen">
-                <SimpleBar
-                    autoHide={false}
-                    className="max-h-[calc(100vh-10rem)]"
-                >
-                    <div ref={ref} className='h-full'>
+
+            <div className="flex-1 w-full overflow-hidden bg-gray-50 dark:bg-gray-800">
+                <SimpleBar autoHide={false} className="h-full w-full">
+                    <div className="flex justify-center p-4 bg-gray-50 dark:bg-gray-800">
                         <Document
-                            loading={
-                                <div className="flex justify-center">
-                                    <Loader2 className="my-24 h-6 w-6 animate-spin" />
-                                </div>
-                            }
+                            loading={<div className="flex justify-center"><Loader2 className="my-24 h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" /></div>}
                             onLoadError={handleLoadError}
-                            onLoadSuccess={({ numPages }) =>
-                                setNumPages(numPages)
-                            }
+                            onLoadSuccess={({ numPages }) => {
+                                setNumPages(numPages);
+                                setIsLoading(false);
+                            }}
                             file={fileUrl}
-                            className="max-h-full"
+                            className="flex justify-center"
                             options={documentOptions}
                         >
-                            {isLoading && renderedScale ? (
-                                <Page
-                                    width={width ? width : 1}
-                                    pageNumber={currentPage}
-                                    scale={scale}
-                                    rotate={rotation}
-                                    key={'@' + renderedScale}
-                                />
-                            ) : null}
-
                             <Page
-                                className={cn(isLoading ? 'hidden' : '')}
-                                width={width ? width : 1}
+                                className="shadow-lg mx-auto ring-1 ring-gray-200 dark:ring-gray-600"
+                                width={isFitWidth ? undefined : 800}
                                 pageNumber={currentPage}
                                 scale={scale}
                                 rotate={rotation}
-                                loading={
-                                    <div className="flex justify-center">
-                                        <Loader2 className="my-24 h-6 w-6 animate-spin" />
-                                    </div>
-                                }
-                                onRenderSuccess={() => setRenderedScale(scale)}
+                                loading={<div className="flex justify-center"><Loader2 className="my-24 h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" /></div>}
+                                onRenderSuccess={() => setIsLoading(false)}
                                 onRenderError={(error) => {
-                                    // Silently handle render errors to prevent console spam
                                     console.debug('Page render error (handled):', error);
+                                    setIsLoading(false);
                                 }}
-                                key={'@' + scale}
                             />
                         </Document>
                     </div>
