@@ -300,7 +300,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-5 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/commons/0/0c/MIT_logo.svg"
+                src="/logos/mit.svg"
                 alt="MIT logo"
                 width={100}
                 height={40}
@@ -310,7 +310,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-6 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/commons/6/6a/DeepMind_new_logo.svg"
+                src="/logos/deepmind.svg"
                 alt="Google DeepMind logo"
                 width={100}
                 height={40}
@@ -319,7 +319,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-6 w-fit dark:invert"
-                src="https://html.tailus.io/blocks/customers/openai.svg"
+                src="/logos/openai.svg"
                 alt="OpenAI logo"
                 width={100}
                 height={40}
@@ -328,7 +328,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-5 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/commons/7/7b/Meta_Platforms_Inc._logo.svg"
+                src="/logos/meta.svg"
                 alt="Meta logo"
                 width={100}
                 height={40}
@@ -337,7 +337,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-7 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/commons/6/68/Stanford_logo.png"
+                src="/logos/stanford.svg"
                 alt="Stanford University logo"
                 width={100}
                 height={40}
@@ -346,7 +346,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-8 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/commons/4/44/Microsoft_logo.svg"
+                src="/logos/microsoft.svg"
                 alt="Microsoft logo"
                 width={100}
                 height={40}
@@ -355,7 +355,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-8 w-fit"
-                src="https://upload.wikimedia.org/wikipedia/sco/2/21/Nvidia_logo.svg"
+                src="/logos/nvidia.svg"
                 alt="Nvidia logo"
                 width={100}
                 height={40}
@@ -364,7 +364,7 @@ export default function Home() {
             <div className="flex">
               <Image
                 className="mx-auto h-7 w-fit dark:invert"
-                src="https://upload.wikimedia.org/wikipedia/commons/7/70/Harvard_University_logo.svg"
+                src="/logos/harvard.svg"
                 alt="Harvard University logo"
                 width={100}
                 height={40}
