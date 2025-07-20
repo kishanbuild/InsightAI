@@ -9,6 +9,11 @@ import { PineconeStore } from '@langchain/community/vectorstores/pinecone';
 
 export const runtime = 'nodejs';
 
+interface MessageType {
+    isUserMessage: boolean;
+    text: string;
+}
+
 export const POST = async (req: NextRequest) => {
     const body = await req.json();
 
@@ -60,7 +65,7 @@ export const POST = async (req: NextRequest) => {
         take: 6,
     });
 
-    const formattedPrevMessages = prevMessages.map((msg) => ({
+    const formattedPrevMessages = prevMessages.map((msg: MessageType) => ({
         role: msg.isUserMessage ? ('user' as const) : ('assistant' as const),
         content: msg.text,
     }));
