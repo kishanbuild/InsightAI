@@ -27,9 +27,12 @@ model File {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   userId       String?
-  User         User?        @relation(fields: [userId], references: [id])
+  User         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages     Message[]
   errorMessage String?
+
+  @@index([userId, createdAt])
+  @@index([key])
 }
 
 model Message {
@@ -40,8 +43,11 @@ model Message {
   updatedAt     DateTime @updatedAt
   userId        String?
   fileId        String?
-  File          File?    @relation(fields: [fileId], references: [id])
-  User          User?    @relation(fields: [userId], references: [id])
+  File          File?    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  User          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([fileId, createdAt])
+  @@index([userId])
 }
 
 enum UploadStatus {

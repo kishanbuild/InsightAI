@@ -63,4 +63,6 @@ next-env.d.ts
 # 🔌 Prisma (add if using SQLite locally)
 /prisma/*.db
 /prisma/*.db-journal
+/.test-dist/
+package-lock.json
 

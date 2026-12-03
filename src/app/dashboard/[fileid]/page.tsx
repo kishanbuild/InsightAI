@@ -1,15 +1,25 @@
-import { db } from '@/db';
+import { db } from "@/db";
 import { currentUser } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
-import ClientPdfPage from './ClientPdfPage'; 
+import ClientPdfPage from "./ClientPdfPage";
 
+export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ fileid: string }> }) {
-  // Next.js 15: params is a Promise, so await it
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ fileid: string }>;
+}) {
   const { fileid } = await params;
 
-  const user = await currentUser();
-  if (!user || !user.id) {
+  let user = null;
+  try {
+    user = await currentUser();
+  } catch {
+    user = null;
+  }
+
+  if (!user?.id) {
     redirect(`/auth-callback?origin=dashboard/${fileid}`);
   }
 
@@ -18,9 +28,11 @@ export default async function Page({ params }: { params: Promise<{ fileid: strin
       id: fileid,
       userId: user.id,
     },
+    select: {
+      id: true,
+      url: true,
+    },
   });
-
-  console.log('File object:', file); // Debug log to print the file object
 
   if (!file) notFound();
 

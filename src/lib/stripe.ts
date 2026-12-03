@@ -1,49 +1,60 @@
-import { PLANS } from '@/config/stripe';
-import { db } from '@/db';
-import { currentUser } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
-import { Agent } from 'https';
+import { PLANS } from "@/config/stripe";
+import { db } from "@/db";
+import { currentUser } from "@clerk/nextjs/server";
+import Stripe from "stripe";
 
-const agent = new Agent({ keepAlive: true, maxSockets: 20 });
+const rawStripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+export const isStripeConfigured = Boolean(
+  rawStripeKey && !rawStripeKey.includes("your_stripe_secret_key")
+);
 
-const STRIPE_DISABLED = !process.env.STRIPE_SECRET_KEY || process.env.NODE_ENV === 'development';
-
-export const stripe = STRIPE_DISABLED 
-  ? null 
-  : new Stripe(process.env.STRIPE_SECRET_KEY ?? '', {
-      apiVersion: "2025-06-30.basil",
+export const stripe = isStripeConfigured
+  ? new Stripe(rawStripeKey!, {
+      apiVersion: "2025-08-27.basil",
       typescript: true,
-      httpAgent: agent,
-    });
+    })
+  : null;
 
+export function getStripePriceId(isYearly: boolean): string | null {
+  const proPlan = PLANS.find((plan) => plan.slug === "pro");
+  if (!proPlan) return null;
+
+  const isProd = process.env.NODE_ENV === "production";
+  const candidate = isYearly
+    ? isProd
+      ? proPlan.price.yearlyPriceIds?.production
+      : proPlan.price.yearlyPriceIds?.test
+    : isProd
+    ? proPlan.price.priceIds.production
+    : proPlan.price.priceIds.test;
+
+  if (!candidate || candidate.includes("placeholder") || candidate.includes("your_")) {
+    return null;
+  }
+  return candidate;
+}
 
 export async function getUserSubscriptionPlan() {
-  const user = await currentUser();
+  let user = null;
+  try {
+    user = await currentUser();
+  } catch {
+    user = null;
+  }
 
-  if (!user || !user.id) {
+  if (!user?.id) {
     return {
       ...PLANS[0],
       isSubscribed: false,
       isCanceled: false,
       stripeCurrentPeriodEnd: null,
-    };
-  }
-
-  if (STRIPE_DISABLED) {
-    return {
-      ...PLANS[1], // Pro plan
-      isSubscribed: true,
-      isCanceled: false,
-      stripeCurrentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
-      stripeSubscriptionId: 'dev-subscription',
-      stripeCustomerId: 'dev-customer',
+      stripeSubscriptionId: null,
+      stripeCustomerId: null,
     };
   }
 
   const dbUser = await db.user.findFirst({
-    where: {
-      id: user.id,
-    },
+    where: { id: user.id },
   });
 
   if (!dbUser) {
@@ -52,6 +63,8 @@ export async function getUserSubscriptionPlan() {
       isSubscribed: false,
       isCanceled: false,
       stripeCurrentPeriodEnd: null,
+      stripeSubscriptionId: null,
+      stripeCustomerId: null,
     };
   }
 
@@ -61,18 +74,19 @@ export async function getUserSubscriptionPlan() {
       dbUser.stripeCurrentPeriodEnd.getTime() + 86_400_000 > Date.now()
   );
 
-  const plan = isSubscribed
-    ? PLANS.find((plan) => 
-        plan.price.priceIds.test === dbUser.stripePriceId || 
-        plan.price.priceIds.production === dbUser.stripePriceId ||
-        plan.price.yearlyPriceIds?.test === dbUser.stripePriceId ||
-        plan.price.yearlyPriceIds?.production === dbUser.stripePriceId
-      )
-    : null;
+  const matchedPlan = isSubscribed
+    ? PLANS.find(
+        (plan) =>
+          plan.price.priceIds.test === dbUser.stripePriceId ||
+          plan.price.priceIds.production === dbUser.stripePriceId ||
+          plan.price.yearlyPriceIds?.test === dbUser.stripePriceId ||
+          plan.price.yearlyPriceIds?.production === dbUser.stripePriceId
+      ) || PLANS[1]
+    : PLANS[0];
 
-  if (!isSubscribed || (plan && plan.name === 'Free')) {
+  if (!isSubscribed || matchedPlan.name === "Free") {
     return {
-      ...(plan || PLANS[0]),
+      ...PLANS[0],
       isSubscribed: false,
       isCanceled: false,
       stripeCurrentPeriodEnd: null,
@@ -82,19 +96,23 @@ export async function getUserSubscriptionPlan() {
   }
 
   let isCanceled = false;
-  if (isSubscribed && dbUser.stripeSubscriptionId && stripe) {
-    const stripePlan = await stripe.subscriptions.retrieve(
-      dbUser.stripeSubscriptionId
-    );
-    isCanceled = stripePlan.cancel_at_period_end;
+  if (dbUser.stripeSubscriptionId && stripe) {
+    try {
+      const stripePlan = await stripe.subscriptions.retrieve(
+        dbUser.stripeSubscriptionId
+      );
+      isCanceled = Boolean(stripePlan.cancel_at_period_end);
+    } catch {
+      isCanceled = false;
+    }
   }
 
   return {
-    ...(plan || PLANS[0]), // If no plan found, default to Free plan
+    ...matchedPlan,
     stripeSubscriptionId: dbUser.stripeSubscriptionId,
     stripeCurrentPeriodEnd: dbUser.stripeCurrentPeriodEnd,
     stripeCustomerId: dbUser.stripeCustomerId,
-    isSubscribed,
+    isSubscribed: true,
     isCanceled,
   };
 }

@@ -1,28 +1,36 @@
 import { db } from "@/db";
-import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { headers } from "next/headers";
+import type Stripe from "stripe";
+
+function extractPeriodEndDate(subscription: Stripe.Subscription): Date {
+  const itemPeriodEnd = subscription.items.data[0]?.current_period_end;
+  const legacyPeriodEnd = (subscription as unknown as { current_period_end?: number })
+    .current_period_end;
+  const epochSeconds = itemPeriodEnd ?? legacyPeriodEnd;
+
+  if (typeof epochSeconds === "number" && Number.isFinite(epochSeconds)) {
+    return new Date(epochSeconds * 1000);
+  }
+  return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+}
 
 export async function POST(request: Request) {
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  if (!stripe || !webhookSecret || webhookSecret.includes("your_webhook_secret")) {
+    return new Response("Stripe webhooks are not configured", { status: 503 });
+  }
+
   const body = await request.text();
-  const headerList = headers();
-  const signature = (await headerList).get("stripe-signature") || "";
+  const headerList = await headers();
+  const signature = headerList.get("stripe-signature") || "";
 
   let event: Stripe.Event;
-
   try {
-    if (!stripe) {
-      return new Response("Stripe is not configured", { status: 500 });
-    }
-
-    event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET!
-    );
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
   } catch (err) {
     return new Response(
-      `Webhook Error: ${err instanceof Error ? err.message : "Unknown Error"}`,
+      `Webhook Error: ${err instanceof Error ? err.message : "Invalid signature"}`,
       { status: 400 }
     );
   }
@@ -30,60 +38,75 @@ export async function POST(request: Request) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+      const userId = session.metadata?.userId;
+      const subscriptionId =
+        typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription?.id;
 
-      if (!session.metadata?.userId) {
-        return new Response(null, { status: 200 });
-      }
-
-      const subscriptionId = session.subscription as string;
-
-      if (!subscriptionId) {
+      if (!userId || !subscriptionId) {
         return new Response(null, { status: 200 });
       }
 
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      const periodEnd = extractPeriodEndDate(subscription);
+      const customerId =
+        typeof subscription.customer === "string"
+          ? subscription.customer
+          : subscription.customer.id;
+      const priceId = subscription.items.data[0]?.price.id ?? null;
 
-      await db.user.update({
-        where: { id: session.metadata.userId },
+      await db.user.updateMany({
+        where: { id: userId },
         data: {
           stripeSubscriptionId: subscription.id,
-          stripeCustomerId: subscription.customer as string,
-          stripePriceId: subscription.items.data[0]?.price.id,
-          stripeCurrentPeriodEnd: new Date(
-            (subscription as unknown as { current_period_end: number }).current_period_end * 1000
-          ),
+          stripeCustomerId: customerId,
+          stripePriceId: priceId,
+          stripeCurrentPeriodEnd: periodEnd,
         },
       });
-
       break;
     }
 
     case "invoice.payment_succeeded": {
       const invoice = event.data.object as Stripe.Invoice;
-
-      const subscriptionId = (invoice as unknown as { subscription: string }).subscription;
+      const subRef =
+        invoice.parent?.subscription_details?.subscription ??
+        (invoice as unknown as { subscription?: string }).subscription;
+      const subscriptionId = typeof subRef === "string" ? subRef : subRef?.id;
 
       if (!subscriptionId) {
         return new Response(null, { status: 200 });
       }
 
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      const periodEnd = extractPeriodEndDate(subscription);
+      const priceId = subscription.items.data[0]?.price.id ?? null;
 
-      await db.user.update({
+      await db.user.updateMany({
         where: { stripeSubscriptionId: subscription.id },
         data: {
-          stripePriceId: subscription.items.data[0]?.price.id,
-          stripeCurrentPeriodEnd: new Date(
-            (subscription as unknown as { current_period_end: number }).current_period_end * 1000
-          ),
+          stripePriceId: priceId,
+          stripeCurrentPeriodEnd: periodEnd,
         },
       });
+      break;
+    }
 
+    case "customer.subscription.deleted": {
+      const subscription = event.data.object as Stripe.Subscription;
+      await db.user.updateMany({
+        where: { stripeSubscriptionId: subscription.id },
+        data: {
+          stripeSubscriptionId: null,
+          stripePriceId: null,
+          stripeCurrentPeriodEnd: null,
+        },
+      });
       break;
     }
 
     default:
-      console.log(`[Stripe] Unhandled event type: ${event.type}`);
       break;
   }
 

@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const sendMessageValidator = z.object({
-    fileId: z.string(),
-    message: z.string()
-})
+  fileId: z.string().trim().min(1).max(64),
+  message: z.string().trim().min(1, "Message cannot be empty.").max(4000),
+});
