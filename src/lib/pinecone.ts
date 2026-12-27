@@ -1,34 +1,36 @@
 import { Pinecone } from "@pinecone-database/pinecone";
 
-let cachedPinecone: Pinecone | null = null;
+export const PINECONE_INDEX_NAME =
+  process.env.PINECONE_INDEX?.trim() || "insightai";
 
-export function isPineconeConfigured(): boolean {
-  const key = process.env.PINECONE_API_KEY?.trim();
-  return Boolean(key && !key.includes("your_pinecone_api_key"));
+let client: Pinecone | null = null;
+
+export function hasPinecone(): boolean {
+  return Boolean(process.env.PINECONE_API_KEY);
 }
 
-export function getPineconeIndexName(): string {
-  return process.env.PINECONE_INDEX?.trim() || "insightai";
-}
-
-export function getPineconeClient(): Pinecone {
-  const apiKey = process.env.PINECONE_API_KEY?.trim();
-  if (!apiKey || apiKey.includes("your_pinecone_api_key")) {
-    throw new Error("PINECONE_API_KEY is not configured.");
+export function getPinecone(): Pinecone {
+  if (!process.env.PINECONE_API_KEY) {
+    throw new Error("PINECONE_API_KEY is not configured");
   }
-
-  if (!cachedPinecone) {
-    cachedPinecone = new Pinecone({ apiKey });
+  if (!client) {
+    client = new Pinecone({ apiKey: process.env.PINECONE_API_KEY });
   }
-  return cachedPinecone;
+  return client;
 }
 
-export async function deletePineconeNamespace(namespace: string): Promise<void> {
-  if (!isPineconeConfigured()) return;
+export function getPineconeIndex() {
+  return getPinecone().index(PINECONE_INDEX_NAME);
+}
+
+export async function deletePineconeNamespace(namespace: string) {
+  if (!hasPinecone()) return;
   try {
-    const client = getPineconeClient();
-    await client.index(getPineconeIndexName()).namespace(namespace).deleteAll();
-  } catch (err) {
-    console.warn("[Pinecone] Best-effort namespace delete skipped:", err instanceof Error ? err.message : err);
+    await getPineconeIndex().namespace(namespace).deleteAll();
+  } catch (error) {
+    console.warn(
+      `[pinecone] failed to delete namespace ${namespace}:`,
+      error instanceof Error ? error.message : error,
+    );
   }
 }
