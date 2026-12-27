@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     title: "InsightAI — Ask the document. Keep the evidence.",
     description:
       "InsightAI turns dense PDFs into cited, searchable conversations—so you can move from question to proof without losing the page.",
-    images: [{ url: "/Showcase.png", width: 1600, height: 1000, alt: "InsightAI PDF RAG Workspace" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "InsightAI — Ask the document. Keep the evidence." }],
   },
   twitter: {
     card: "summary_large_image",
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     description:
       "Citation-grounded PDF intelligence with isolated Pinecone namespaces, real-time streaming, and split-pane viewing.",
     creator: "@kishanbuild",
-    images: ["/Showcase.png"],
+    images: ["/og-image.png"],
   },
 };
 
