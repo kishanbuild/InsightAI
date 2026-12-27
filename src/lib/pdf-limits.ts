@@ -1,19 +1,33 @@
-import { PLANS } from "../config/stripe";
+export const UNLIMITED_PAGES = -1;
 
-export function isPageLimitExceeded(actualPages: number, pagesPerPdfLimit: number): boolean {
-  if (pagesPerPdfLimit < 0) return false; // -1 represents unlimited pages
-  return actualPages > pagesPerPdfLimit;
+export const PLAN_LIMITS = {
+  free: {
+    pdfs: 10,
+    pagesPerPdf: 5,
+    maxFileSizeMB: 4,
+  },
+  pro: {
+    pdfs: 50,
+    pagesPerPdf: UNLIMITED_PAGES,
+    maxFileSizeMB: 16,
+  },
+} as const;
+
+export type PlanName = keyof typeof PLAN_LIMITS;
+
+/**
+ * -1 is the unlimited sentinel used by Pro. Any negative value is treated as
+ * unlimited to stay forwards compatible.
+ */
+export function isPageLimitExceeded(pageCount: number, limit: number): boolean {
+  if (limit < 0) return false;
+  return pageCount > limit;
 }
 
-export function getPlanLimits(isSubscribed: boolean) {
-  const plan = isSubscribed
-    ? PLANS.find((p) => p.slug === "pro") || PLANS[1]
-    : PLANS.find((p) => p.slug === "free") || PLANS[0];
+export function getPlanLimits(plan: PlanName) {
+  return PLAN_LIMITS[plan];
+}
 
-  return {
-    planName: plan.name,
-    pagesPerPdf: plan.pagesPerPdf,
-    quota: plan.quota,
-    maxFileSizeMb: plan.maxFileSize,
-  };
+export function maxFileSizeBytes(plan: PlanName): number {
+  return PLAN_LIMITS[plan].maxFileSizeMB * 1024 * 1024;
 }

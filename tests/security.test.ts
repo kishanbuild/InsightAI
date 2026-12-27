@@ -1,96 +1,180 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import {
   assertTrustedPdfUrl,
   createRateLimiter,
   isPrivateOrReservedHost,
   sanitizeRedirectOrigin,
+  sendMessageValidator,
 } from "../src/lib/security";
-import { getPlanLimits, isPageLimitExceeded } from "../src/lib/pdf-limits";
-import { chunkText } from "../src/lib/pdf-chunks";
-import { sendMessageValidator } from "../src/lib/validators/sendMessageValidator";
+import { isPageLimitExceeded } from "../src/lib/pdf-limits";
+import { chunkText, chunkPages } from "../src/lib/pdf-chunks";
 
-test("isPrivateOrReservedHost detects loopback, RFC1918, and link-local addresses", () => {
-  assert.equal(isPrivateOrReservedHost("127.0.0.1"), true);
-  assert.equal(isPrivateOrReservedHost("169.254.169.254"), true);
-  assert.equal(isPrivateOrReservedHost("10.0.0.12"), true);
-  assert.equal(isPrivateOrReservedHost("192.168.1.1"), true);
-  assert.equal(isPrivateOrReservedHost("localhost"), true);
-  assert.equal(isPrivateOrReservedHost("utfs.io"), false);
+test("isPrivateOrReservedHost blocks loopback, RFC1918, link-local, and reserved hosts", () => {
+  const blocked = [
+    "localhost",
+    "foo.localhost",
+    "127.0.0.1",
+    "127.255.255.254",
+    "10.0.0.5",
+    "10.20.30.40",
+    "172.16.0.1",
+    "172.31.255.255",
+    "192.168.1.1",
+    "169.254.169.254",
+    "100.64.0.1",
+    "0.0.0.0",
+    "::1",
+    "[::1]",
+    "fc00::1",
+    "fe80::1",
+    "printer.local",
+    "metadata.google.internal",
+  ];
+  for (const host of blocked) {
+    assert.equal(isPrivateOrReservedHost(host), true, `${host} should be blocked`);
+  }
+
+  for (const host of ["8.8.8.8", "1.1.1.1", "utfs.io", "example.com", "2606:4700:4700::1111"]) {
+    assert.equal(isPrivateOrReservedHost(host), false, `${host} should be public`);
+  }
 });
 
-test("assertTrustedPdfUrl permits UploadThing HTTPS URLs and blocks SSRF/untrusted origins", () => {
-  const validA = assertTrustedPdfUrl("https://utfs.io/f/abc123.pdf");
-  assert.equal(validA.hostname, "utfs.io");
+test("assertTrustedPdfUrl enforces HTTPS, allowlist, and SSRF protection", () => {
+  process.env.ALLOWED_DOCUMENT_HOSTS = "cdn.example.org";
 
-  const validB = assertTrustedPdfUrl("https://demo.ufs.sh/f/doc.pdf");
-  assert.equal(validB.hostname, "demo.ufs.sh");
+  const trusted = assertTrustedPdfUrl("https://utfs.io/f/abc123");
+  assert.equal(trusted.hostname, "utfs.io");
+  assert.equal(
+    assertTrustedPdfUrl("https://my-app.ufs.sh/f/abc123").hostname,
+    "my-app.ufs.sh",
+  );
+  assert.equal(
+    assertTrustedPdfUrl("https://files.uploadthing.com/f/abc").hostname,
+    "files.uploadthing.com",
+  );
+  assert.equal(
+    assertTrustedPdfUrl("https://cdn.example.org/report.pdf").hostname,
+    "cdn.example.org",
+  );
 
-  assert.throws(() => assertTrustedPdfUrl("http://utfs.io/f/abc.pdf"));
-  assert.throws(() => assertTrustedPdfUrl("https://169.254.169.254/latest/meta-data"));
-  assert.throws(() => assertTrustedPdfUrl("https://evil.example.com/payload.pdf"));
-  assert.throws(() => assertTrustedPdfUrl("https://user:pass@utfs.io/f/abc.pdf"));
+  assert.throws(() => assertTrustedPdfUrl("http://utfs.io/f/abc"));
+  assert.throws(() => assertTrustedPdfUrl("https://evil.example/f/abc"));
+  assert.throws(() => assertTrustedPdfUrl("https://127.0.0.1/secret.pdf"));
+  assert.throws(() => assertTrustedPdfUrl("https://169.254.169.254/latest"));
+  assert.throws(() => assertTrustedPdfUrl("https://user:pass@utfs.io/f/abc"));
+  assert.throws(() => assertTrustedPdfUrl("not a url"));
+
+  delete process.env.ALLOWED_DOCUMENT_HOSTS;
 });
 
-test("sanitizeRedirectOrigin restricts callback redirects to safe internal routes", () => {
-  assert.equal(sanitizeRedirectOrigin("dashboard"), "/dashboard");
-  assert.equal(sanitizeRedirectOrigin("dashboard/cm1234abcd"), "/dashboard/cm1234abcd");
-  assert.equal(sanitizeRedirectOrigin("pricing"), "/pricing");
-  assert.equal(sanitizeRedirectOrigin("/evil.com"), "/dashboard");
-  assert.equal(sanitizeRedirectOrigin("//evil.com"), "/dashboard");
-  assert.equal(sanitizeRedirectOrigin("https://evil.com"), "/dashboard");
-  assert.equal(sanitizeRedirectOrigin("../secret"), "/dashboard");
+test("sanitizeRedirectOrigin allows same-origin paths/origins and blocks open redirects", () => {
+  process.env.NEXT_PUBLIC_APP_URL = "https://insightai.test";
+
+  assert.equal(sanitizeRedirectOrigin("/dashboard"), "/dashboard");
+  assert.equal(sanitizeRedirectOrigin("/dashboard/billing?x=1"), "/dashboard/billing?x=1");
+  assert.equal(
+    sanitizeRedirectOrigin("https://insightai.test/dashboard"),
+    "https://insightai.test/dashboard",
+  );
+  assert.equal(sanitizeRedirectOrigin("//evil.example"), "/");
+  assert.equal(sanitizeRedirectOrigin("https://evil.example/phish"), "/");
+  assert.equal(sanitizeRedirectOrigin("javascript:alert(1)"), "/");
+  assert.equal(sanitizeRedirectOrigin("/\\evil.example"), "/");
+  assert.equal(sanitizeRedirectOrigin(null, "/dashboard"), "/dashboard");
+
+  delete process.env.NEXT_PUBLIC_APP_URL;
 });
 
-test("isPageLimitExceeded handles Free limit and Pro unlimited (-1) sentinel properly", () => {
-  const free = getPlanLimits(false);
-  const pro = getPlanLimits(true);
-
-  assert.equal(free.pagesPerPdf, 5);
-  assert.equal(pro.pagesPerPdf, -1);
-
-  assert.equal(isPageLimitExceeded(5, free.pagesPerPdf), false);
-  assert.equal(isPageLimitExceeded(6, free.pagesPerPdf), true);
-  assert.equal(isPageLimitExceeded(150, pro.pagesPerPdf), false);
+test("isPageLimitExceeded supports the -1 unlimited sentinel", () => {
+  assert.equal(isPageLimitExceeded(5, 5), false);
+  assert.equal(isPageLimitExceeded(6, 5), true);
+  assert.equal(isPageLimitExceeded(500, -1), false);
+  assert.equal(isPageLimitExceeded(0, 5), false);
 });
 
-test("createRateLimiter throttles bursts beyond threshold", () => {
-  const limiter = createRateLimiter(2, 60_000);
-  assert.equal(limiter.check("user_1").allowed, true);
-  assert.equal(limiter.check("user_1").allowed, true);
-  assert.equal(limiter.check("user_1").allowed, false);
-  assert.equal(limiter.check("user_2").allowed, true);
-});
-
-test("sendMessageValidator trims whitespace and enforces non-empty message bounds", () => {
-  const ok = sendMessageValidator.safeParse({
-    fileId: "  cm9876fileid  ",
-    message: "  Summarize section 2  ",
+test("createRateLimiter enforces a sliding window and recovers", () => {
+  let now = 1_000_000;
+  const limiter = createRateLimiter({
+    limit: 2,
+    windowMs: 1_000,
+    now: () => now,
   });
-  assert.equal(ok.success, true);
-  if (ok.success) {
-    assert.equal(ok.data.fileId, "cm9876fileid");
-    assert.equal(ok.data.message, "Summarize section 2");
-  }
 
-  assert.equal(
-    sendMessageValidator.safeParse({ fileId: "abc", message: "   " }).success,
-    false
+  assert.equal(limiter.check("user-1").success, true);
+  const second = limiter.check("user-1");
+  assert.equal(second.success, true);
+  assert.equal(second.remaining, 0);
+
+  const blocked = limiter.check("user-1");
+  assert.equal(blocked.success, false);
+  assert.equal(blocked.remaining, 0);
+  assert.ok(blocked.retryAfter > 0);
+
+  assert.equal(limiter("user-2").success, true);
+
+  now += 1_001;
+  assert.equal(limiter.check("user-1").success, true);
+
+  limiter.reset();
+  assert.equal(limiter.check("user-1").success, true);
+});
+
+test("sendMessageValidator enforces fileId and message bounds", () => {
+  assert.deepEqual(
+    sendMessageValidator.parse({ fileId: "file_123", message: "Summarize page 4" }),
+    { fileId: "file_123", message: "Summarize page 4" },
   );
   assert.equal(
-    sendMessageValidator.safeParse({ fileId: "abc", message: "x".repeat(4001) }).success,
-    false
+    sendMessageValidator.safeParse({ fileId: "", message: "hi" }).success,
+    false,
+  );
+  assert.equal(
+    sendMessageValidator.safeParse({ fileId: "x".repeat(65), message: "hi" })
+      .success,
+    false,
+  );
+  assert.equal(
+    sendMessageValidator.safeParse({ fileId: "file", message: "" }).success,
+    false,
+  );
+  assert.equal(
+    sendMessageValidator.safeParse({
+      fileId: "file",
+      message: "x".repeat(4001),
+    }).success,
+    false,
+  );
+  assert.equal(
+    sendMessageValidator.safeParse({
+      fileId: "file",
+      message: "x".repeat(4000),
+    }).success,
+    true,
   );
 });
 
-test("chunkText splits long documents with overlap cleanly without empty chunks", () => {
-  assert.deepEqual(chunkText("   "), []);
-  assert.deepEqual(chunkText("short text", 100, 20), ["short text"]);
+test("chunkText creates overlapping 1200-char windows and keeps page metadata", () => {
+  const text = "a".repeat(3000);
+  const chunks = chunkText(text);
+  assert.equal(chunks.length, 3);
+  assert.equal(chunks[0].length, 1200);
+  assert.equal(chunks[1].length, 1200);
+  assert.equal(chunks[2].length, 1000);
+  // 200-character overlap between consecutive windows.
+  assert.equal(chunks[0].slice(-200), chunks[1].slice(0, 200));
+  assert.equal(chunks[1].slice(-200), chunks[2].slice(0, 200));
 
-  const paragraph = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
-  const chunks = chunkText(paragraph, 60, 15);
-  assert.ok(chunks.length > 2);
-  for (const chunk of chunks) {
-    assert.ok(chunk.length > 0 && chunk.length <= 60);
-  }
+  assert.deepEqual(chunkText("short page"), ["short page"]);
+  assert.deepEqual(chunkText("   "), []);
+
+  const pageChunks = chunkPages([
+    { page: 3, text: "b".repeat(2500) },
+    { page: 4, text: "short" },
+  ]);
+  assert.equal(pageChunks[0].page, 3);
+  assert.equal(pageChunks[0].index, 0);
+  assert.equal(pageChunks[1].index, 1);
+  assert.equal(pageChunks.at(-1)?.page, 4);
 });

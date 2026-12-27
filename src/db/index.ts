@@ -1,29 +1,24 @@
-import { PrismaClient } from "@prisma/client";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 
-const prismaClientSingleton = () => {
-  return new PrismaClient();
-};
+const databaseUrl = process.env.DATABASE_URL;
 
-type PrismaClientSingleton = ReturnType<typeof prismaClientSingleton>;
-
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClientSingleton | undefined;
-};
-
-const prisma = globalForPrisma.prisma ?? prismaClientSingleton();
-
-export const db = prisma;
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
-
-export async function checkDbHealth() {
-  try {
-    await db.$connect();
-    await db.user.count();
-    await db.file.count();
-    return true;
-  } catch (error) {
-    console.error('[DB Health] Error:', error);
-    return false;
-  }
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is required");
 }
+
+const globalForDb = globalThis as typeof globalThis & {
+  __arenaNextJsPostgresqlPool?: Pool;
+};
+
+export const pool =
+  globalForDb.__arenaNextJsPostgresqlPool ??
+  new Pool({
+    connectionString: databaseUrl,
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForDb.__arenaNextJsPostgresqlPool = pool;
+}
+
+export const db = drizzle(pool);

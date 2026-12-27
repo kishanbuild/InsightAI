@@ -1,195 +1,202 @@
+import { getSessionUser, ensureUser } from "@/lib/auth";
+import { sendMessageValidator } from "@/lib/security";
+import { messageRateLimiter } from "@/lib/security";
+import { retrieveContext } from "@/lib/pdf-ingest";
+import { CHAT_MODEL, getOpenAI, hasOpenAI } from "@/lib/openai";
 import { db } from "@/db";
-import { getOpenAIClient, isOpenAiConfigured } from "@/lib/openai";
-import {
-  getPineconeClient,
-  getPineconeIndexName,
-  isPineconeConfigured,
-} from "@/lib/pinecone";
-import { createRateLimiter } from "@/lib/security";
-import { sendMessageValidator } from "@/lib/validators/sendMessageValidator";
-import { currentUser } from "@clerk/nextjs/server";
-import { NextRequest } from "next/server";
+import { files, messages } from "@/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-const limiter = createRateLimiter(20, 60_000);
+const encoder = new TextEncoder();
 
-export const POST = async (req: NextRequest) => {
-  let user = null;
-  try {
-    user = await currentUser();
-  } catch {
-    user = null;
+function jsonError(message: string, status: number, headers?: HeadersInit) {
+  return Response.json({ error: message }, { status, headers });
+}
+
+function citationInstruction(context: string) {
+  return `You are InsightAI, a precise document research assistant. Answer using ONLY the provided context from the user's PDF.
+
+Rules:
+- Ground every claim in the context. If the context does not contain the answer, say so plainly.
+- Cite the source page for each claim using the exact format [p. N] (for example [p. 4]).
+- Prefer concise, information-dense prose. Use markdown lists or tables when helpful.
+- Never invent page numbers, benchmarks, or quotations.
+
+Document context:
+${context}`;
+}
+
+function buildFallbackAnswer(question: string, context: Awaited<ReturnType<typeof retrieveContext>>) {
+  if (context.length === 0) {
+    return `I could not find a passage related to “${question}” in this document. Try rephrasing the question or check that indexing completed successfully.`;
   }
 
-  const userId = user?.id;
-  if (!userId) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const passages = context
+    .slice(0, 3)
+    .map((chunk) => {
+      const excerpt = chunk.text.replace(/\s+/g, " ").trim().slice(0, 360);
+      return `${excerpt}${chunk.text.length > 360 ? "…" : ""} [p. ${chunk.page}]`;
+    })
+    .join("\n\n");
 
-  const rateCheck = limiter.check(userId);
-  if (!rateCheck.allowed) {
-    return new Response("Rate limit exceeded. Please slow down.", {
-      status: 429,
-      headers: { "Retry-After": String(rateCheck.retryAfterSeconds) },
-    });
+  return `Here are the most relevant passages for “${question}”:\n\n${passages}\n\nAdd an OpenAI API key to enable synthesized, multi-passage answers.`;
+}
+
+async function* streamText(text: string, delayMs = 12) {
+  const tokens = text.match(/\S+\s*/g) ?? [text];
+  for (const token of tokens) {
+    yield token;
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await getSessionUser();
+  if (!session) return jsonError("Unauthorized", 401);
+
+  const rateLimit = messageRateLimiter.check(session.id);
+  if (!rateLimit.success) {
+    const retryAfter = Math.ceil(rateLimit.retryAfter / 1000);
+    return jsonError(
+      `Rate limit reached. Try again in ${retryAfter}s.`,
+      429,
+      {
+        "Retry-After": String(Math.max(1, retryAfter)),
+        "X-RateLimit-Limit": String(rateLimit.limit),
+        "X-RateLimit-Remaining": String(rateLimit.remaining),
+        "X-RateLimit-Reset": String(rateLimit.reset),
+      },
+    );
   }
 
   let body: unknown;
   try {
-    body = await req.json();
+    body = await request.json();
   } catch {
-    return new Response("Invalid JSON payload", { status: 400 });
+    return jsonError("Invalid JSON body", 400);
   }
 
   const parsed = sendMessageValidator.safeParse(body);
   if (!parsed.success) {
-    return new Response(parsed.error.issues[0]?.message || "Invalid request", {
-      status: 400,
-    });
+    return jsonError(parsed.error.issues[0]?.message ?? "Invalid request", 400);
   }
 
   const { fileId, message } = parsed.data;
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.id, fileId), eq(files.userId, session.id)))
+    .limit(1);
 
-  const file = await db.file.findFirst({
-    where: {
-      id: fileId,
-      userId,
-    },
-    select: {
-      id: true,
-      uploadStatus: true,
-    },
-  });
-
-  if (!file) {
-    return new Response("Document not found", { status: 404 });
-  }
-
+  if (!file) return jsonError("Document not found", 404);
   if (file.uploadStatus !== "SUCCESS") {
-    return new Response("Document is not ready for querying yet", {
-      status: 409,
-    });
+    return jsonError("Document is still being indexed", 409);
   }
 
-  if (!isOpenAiConfigured() || !isPineconeConfigured()) {
-    return new Response("AI services are not configured.", { status: 503 });
-  }
+  await ensureUser(session.id, session.email);
 
-  await db.message.create({
-    data: {
-      text: message,
-      isUserMessage: true,
-      userId,
-      fileId,
-    },
+  const history = await db
+    .select()
+    .from(messages)
+    .where(eq(messages.fileId, fileId))
+    .orderBy(desc(messages.createdAt))
+    .limit(6);
+  const chronological = history.reverse();
+
+  await db.insert(messages).values({
+    id: crypto.randomUUID(),
+    text: message,
+    isUserMessage: true,
+    fileId,
+    userId: session.id,
   });
 
-  try {
-    const openai = getOpenAIClient();
-    const pineconeIndex = getPineconeClient().index(getPineconeIndexName());
+  const context = await retrieveContext(file, message, 4);
+  const contextText = context
+    .map(
+      (chunk, index) =>
+        `[${index + 1}] (page ${chunk.page})\n${chunk.text.slice(0, 1800)}`,
+    )
+    .join("\n\n---\n");
 
-    const queryEmbedding = await openai.embeddings.create({
-      model: "text-embedding-ada-002",
-      input: message,
-    });
+  const modelMessages = [
+    { role: "system" as const, content: citationInstruction(contextText) },
+    ...chronological.map((item) => ({
+      role: item.isUserMessage ? ("user" as const) : ("assistant" as const),
+      content: item.text,
+    })),
+    { role: "user" as const, content: message },
+  ];
 
-    const queryVector = queryEmbedding.data[0]?.embedding;
-    if (!queryVector) {
-      return new Response("Failed to embed query.", { status: 500 });
-    }
+  let answer = "";
 
-    const searchResult = await pineconeIndex.namespace(file.id).query({
-      vector: queryVector,
-      topK: 4,
-      includeMetadata: true,
-    });
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        if (hasOpenAI()) {
+          const completion = await getOpenAI().chat.completions.create({
+            model: CHAT_MODEL,
+            temperature: 0.2,
+            stream: true,
+            messages: modelMessages,
+          });
 
-    // Fetch the most recent 6 messages in chronological order
-    const recentDesc = await db.message.findMany({
-      where: { fileId, userId },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: { isUserMessage: true, text: true },
-    });
-
-    const formattedPrevMessages = recentDesc
-      .reverse()
-      .map((msg) =>
-        `${msg.isUserMessage ? "User" : "Assistant"}: ${msg.text}`
-      )
-      .join("\n");
-
-    const contextText = (searchResult.matches || [])
-      .map((match) => {
-        const meta = (match.metadata || {}) as Record<string, unknown>;
-        const text = typeof meta.text === "string" ? meta.text : "";
-        const rawPage = meta.pageNumber ?? meta["loc.pageNumber"];
-        const page = typeof rawPage === "number" ? rawPage : undefined;
-        if (!text) return "";
-        return page ? `[Page ${page}] ${text}` : text;
-      })
-      .filter(Boolean)
-      .join("\n\n");
-
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      stream: true,
-      messages: [
-        {
-          role: "system",
-          content:
-            "Use the provided PDF context excerpts (and conversation history if relevant) to answer in clear Markdown. Cite page numbers when present in the context. If the answer is not contained in the context, state that clearly without fabricating facts.",
-        },
-        {
-          role: "user",
-          content: `CONVERSATION HISTORY:\n${formattedPrevMessages}\n\nPDF CONTEXT:\n${contextText}\n\nUSER QUESTION: ${message}`,
-        },
-      ],
-    });
-
-    const encoder = new TextEncoder();
-    let fullResponse = "";
-
-    const readable = new ReadableStream({
-      async start(controller) {
-        try {
-          for await (const part of stream) {
-            const token = part.choices[0]?.delta?.content || "";
+          for await (const chunk of completion) {
+            const token = chunk.choices[0]?.delta?.content;
             if (token) {
-              fullResponse += token;
+              answer += token;
               controller.enqueue(encoder.encode(token));
             }
           }
-
-          if (fullResponse.trim()) {
-            await db.message.create({
-              data: {
-                text: fullResponse,
-                isUserMessage: false,
-                fileId,
-                userId,
-              },
-            });
+        } else {
+          const fallback = buildFallbackAnswer(message, context);
+          for await (const token of streamText(fallback)) {
+            answer += token;
+            controller.enqueue(encoder.encode(token));
           }
-
-          controller.close();
-        } catch (err) {
-          controller.error(err);
         }
-      },
-    });
+      } catch (error) {
+        console.error("[message] streaming failed", error);
+        if (!answer) {
+          answer =
+            "I hit an error while generating the answer. Please try again in a moment.";
+          controller.enqueue(encoder.encode(answer));
+        }
+      } finally {
+        if (answer.trim()) {
+          await db.insert(messages).values({
+            id: crypto.randomUUID(),
+            text: answer,
+            isUserMessage: false,
+            fileId,
+            userId: session.id,
+          });
+        }
+        controller.close();
+      }
+    },
+  });
 
-    return new Response(readable, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch (error) {
-    console.error("[Message API] Query error:", error instanceof Error ? error.message : error);
-    return new Response("Failed to generate AI response.", { status: 500 });
-  }
-};
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+      "X-RateLimit-Remaining": String(rateLimit.remaining),
+    },
+  });
+}
+
+// Reject unexpected methods with a JSON error rather than an HTML page.
+export function GET() {
+  return jsonError("Method not allowed", 405);
+}
+
+// Messages are persisted above inside the stream's `finally` block.
+// End of message endpoint.

@@ -1,101 +1,85 @@
-import { db } from "@/db";
-import { getPlanLimits } from "@/lib/pdf-limits";
-import { ingestPdfDocument } from "@/lib/pdf-ingest";
-import { getUserSubscriptionPlan } from "@/lib/stripe";
-import { currentUser } from "@clerk/nextjs/server";
 import { createUploadthing, type FileRouter } from "uploadthing/next";
+import { UploadThingError } from "uploadthing/server";
+import { getSessionUser, ensureUser } from "@/lib/auth";
+import { getUserSubscriptionPlan } from "@/config/stripe";
+import { PLAN_LIMITS } from "@/lib/pdf-limits";
+import { assertCanUpload } from "@/lib/usage";
+import { db } from "@/db";
+import { files } from "@/db/schema";
+import { ingestPdf } from "@/lib/pdf-ingest";
+import { createId } from "@/lib/utils";
 
 const f = createUploadthing();
 
-const middleware = async () => {
-  const user = await currentUser();
-  if (!user?.id) {
-    throw new Error("Unauthorized");
+async function uploadMiddleware(requiredPlan?: "pro") {
+  const session = await getSessionUser();
+  if (!session) {
+    throw new UploadThingError("Sign in to upload documents");
   }
 
-  const subscriptionPlan = await getUserSubscriptionPlan();
-  const limits = getPlanLimits(subscriptionPlan.isSubscribed);
+  await ensureUser(session.id, session.email);
+  const [usage, subscription] = await Promise.all([
+    assertCanUpload(session.id),
+    getUserSubscriptionPlan(session.id),
+  ]);
 
-  if (limits.quota > 0) {
-    const existingCount = await db.file.count({
-      where: { userId: user.id },
-    });
-    if (existingCount >= limits.quota) {
-      throw new Error(
-        `Document quota reached (${limits.quota} files on ${limits.planName} plan).`
-      );
-    }
+  if (requiredPlan === "pro" && !subscription.isPro) {
+    throw new UploadThingError("This upload route requires InsightAI Pro");
   }
 
   return {
-    userId: user.id,
-    isSubscribed: subscriptionPlan.isSubscribed,
+    userId: session.id,
+    email: session.email,
+    plan: subscription.plan,
+    remaining: usage.remaining,
+    maxBytes: PLAN_LIMITS[subscription.plan].maxFileSizeMB * 1024 * 1024,
   };
-};
+}
 
-const onUploadComplete = async ({
+async function onUploadComplete({
   metadata,
   file,
 }: {
-  metadata: Awaited<ReturnType<typeof middleware>>;
+  metadata: { userId: string };
   file: {
-    key: string;
     name: string;
     url: string;
+    ufsUrl?: string;
+    key: string;
+    size: number;
   };
-}) => {
-  const { userId, isSubscribed } = metadata;
-
-  const existingFile = await db.file.findFirst({
-    where: { key: file.key },
-    select: { id: true },
+}) {
+  const fileId = createId("file");
+  await db.insert(files).values({
+    id: fileId,
+    name: file.name,
+    url: file.ufsUrl ?? file.url,
+    key: file.key,
+    userId: metadata.userId,
+    uploadStatus: "PROCESSING",
   });
 
-  if (existingFile) {
-    return;
-  }
-
-  const createdFile = await db.file.create({
-    data: {
-      key: file.key,
-      name: file.name,
-      userId,
-      url: file.url,
-      uploadStatus: "PROCESSING",
-    },
-  });
-
+  let indexed = false;
+  let indexError: string | null = null;
   try {
-    await ingestPdfDocument({
-      fileId: createdFile.id,
-      fileUrl: file.url,
-      isSubscribed,
-    });
+    await ingestPdf({ fileId, url: file.ufsUrl ?? file.url });
+    indexed = true;
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to process PDF document.";
-    console.error("[UploadThing] Ingestion failed:", {
-      fileId: createdFile.id,
-      reason: message,
-    });
-    await db.file.update({
-      where: { id: createdFile.id },
-      data: {
-        uploadStatus: "FAILED",
-        errorMessage: message.slice(0, 500),
-      },
-    });
+    indexError = error instanceof Error ? error.message : "Indexing failed";
+    console.error("[uploadthing] ingestion failed", error);
   }
-};
 
-export const ourFileRouter: FileRouter = {
-  freePlanUploader: f({ pdf: { maxFileSize: "4MB" } })
-    .middleware(middleware)
+  return { fileId, uploadedBy: metadata.userId, indexed, indexError };
+}
+
+export const ourFileRouter = {
+  freePdfUploader: f({ pdf: { maxFileSize: "4MB", maxFileCount: 1 } })
+    .middleware(() => uploadMiddleware())
     .onUploadComplete(onUploadComplete),
 
-  proPlanUploader: f({ pdf: { maxFileSize: "16MB" } })
-    .middleware(middleware)
+  proPdfUploader: f({ pdf: { maxFileSize: "16MB", maxFileCount: 1 } })
+    .middleware(() => uploadMiddleware("pro"))
     .onUploadComplete(onUploadComplete),
-};
+} satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

@@ -1,40 +1,82 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { ThemeProvider } from "next-themes";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import { Providers } from "@/components/providers";
+import { ClerkSafe } from "@/components/clerk-safe";
+import { Toaster } from "sonner";
 import "./globals.css";
-import "react-loading-skeleton/dist/skeleton.css";
-import { SafeClerkProvider } from "@/components/auth/ClerkSafe";
-import Providers from "@/components/Providers";
-import { Toaster } from "@/components/ui/toaster";
-import { cn, constructMetadata } from "@/lib/utils";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://insightai.vercel.app";
 
-export const metadata: Metadata = constructMetadata();
+export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "InsightAI — Ask the document. Keep the evidence.",
+    template: "%s · InsightAI",
+  },
+  description:
+    "Citation-grounded PDF intelligence. Interrogate dense papers, contracts, and manuals alongside an AI that cites the exact page—isolated per document and streamed in real time.",
+  keywords: [
+    "InsightAI",
+    "PDF RAG",
+    "AI PDF chat",
+    "citation-grounded AI",
+    "Pinecone",
+    "OpenAI",
+    "Next.js",
+    "Drizzle ORM",
+  ],
+  authors: [{ name: "Kishan Patel", url: "https://github.com/kishanbuild/" }],
+  creator: "kishanbuild",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: appUrl,
+    siteName: "InsightAI",
+    title: "InsightAI — Ask the document. Keep the evidence.",
+    description:
+      "InsightAI turns dense PDFs into cited, searchable conversations—so you can move from question to proof without losing the page.",
+    images: [{ url: "/Showcase.png", width: 1600, height: 1000, alt: "InsightAI PDF RAG Workspace" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "InsightAI — Ask the document. Keep the evidence.",
+    description:
+      "Citation-grounded PDF intelligence with isolated Pinecone namespaces, real-time streaming, and split-pane viewing.",
+    creator: "@kishanbuild",
+    images: ["/Showcase.png"],
+  },
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          "min-h-screen font-sans antialiased grainy",
-          geistSans.variable,
-          geistMono.variable
-        )}
-      >
-        <SafeClerkProvider>
+      <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen bg-background text-foreground antialiased`}>
+        <ClerkSafe>
           <Providers>
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-              {children}
-              <Toaster />
-            </ThemeProvider>
+            {children}
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                className: "!bg-popover !text-popover-foreground !border-border !shadow-[var(--shadow-pop)] !rounded-xl !font-sans",
+              }}
+            />
           </Providers>
-        </SafeClerkProvider>
+        </ClerkSafe>
       </body>
     </html>
   );

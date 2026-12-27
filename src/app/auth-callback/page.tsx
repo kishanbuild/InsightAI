@@ -1,57 +1,27 @@
-"use client";
-
-import { Suspense, useEffect } from "react";
-import { Loader2 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ensureUser, getSessionUser } from "@/lib/auth";
 import { sanitizeRedirectOrigin } from "@/lib/security";
-import { trpc } from "../trpc/client";
 
-function AuthCallbackContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const safeTarget = sanitizeRedirectOrigin(searchParams?.get("origin"));
+export const dynamic = "force-dynamic";
 
-  const { data, error } = trpc.authCallback.useQuery(undefined, {
-    retry: 3,
-    retryDelay: 600,
-  });
+export default async function AuthCallbackPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const rawRedirect = Array.isArray(params.redirect_url)
+    ? params.redirect_url[0]
+    : params.redirect_url ??
+      (Array.isArray(params.redirect)
+        ? params.redirect[0]
+        : params.redirect);
+  const destination = sanitizeRedirectOrigin(rawRedirect, "/dashboard");
 
-  useEffect(() => {
-    if (data?.success) {
-      router.replace(safeTarget);
-    } else if (error?.data?.code === "UNAUTHORIZED") {
-      router.replace("/pricing");
-    }
-  }, [data, error, safeTarget, router]);
+  const session = await getSessionUser();
+  if (session) {
+    await ensureUser(session.id, session.email);
+  }
 
-  return (
-    <div className="w-full mt-24 flex justify-center px-4">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-foreground" />
-        <h3 className="font-semibold text-xl text-foreground">
-          Setting up your account...
-        </h3>
-        <p className="text-muted-foreground text-sm">
-          You will be redirected automatically.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export default function Page() {
-  return (
-    <Suspense
-      fallback={
-        <div className="w-full mt-24 flex justify-center">
-          <div className="flex flex-col items-center gap-2">
-            <Loader2 className="h-8 w-8 animate-spin text-foreground" />
-            <h3 className="font-semibold text-xl text-foreground">Loading...</h3>
-          </div>
-        </div>
-      }
-    >
-      <AuthCallbackContent />
-    </Suspense>
-  );
+  redirect(destination);
 }

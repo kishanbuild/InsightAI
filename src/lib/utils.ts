@@ -1,61 +1,51 @@
-import { clsx } from "clsx";
+import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { Metadata } from "next";
 
-export function cn(...inputs: Parameters<typeof clsx>) {
-  return twMerge(clsx(...inputs));
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
 }
 
-export function absoluteUrl(path: string) {
-  if (typeof window !== "undefined") return path;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (appUrl && /^https?:\/\//.test(appUrl)) {
-    return `${appUrl.replace(/\/+$/, "")}${path}`;
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}${path}`;
-  }
-  return `http://localhost:${process.env.PORT ?? 3000}${path}`;
+export function formatBytes(bytes: number, decimals = 1) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / 1024 ** index;
+  return `${value.toFixed(index === 0 ? 0 : decimals)} ${units[index]}`;
 }
 
-export function constructMetadata({
-  title = "InsightAI — Chat With Any PDF",
-  description = "Upload research papers, textbooks, or reports and get grounded answers with Retrieval-Augmented Generation.",
-  image = "/thumbnail.jpeg",
-  icons = "/favicon.ico",
-  noIndex = false,
-}: {
-  title?: string;
-  description?: string;
-  image?: string;
-  icons?: string;
-  noIndex?: boolean;
-} = {}): Metadata {
-  const siteUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+export function formatDate(date: Date | string | null | undefined) {
+  if (!date) return "—";
+  const value = typeof date === "string" ? new Date(date) : date;
+  return value.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      images: [{ url: image }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [image],
-      creator: "@thekishandev",
-    },
-    icons,
-    metadataBase: new URL(siteUrl),
-    ...(noIndex && {
-      robots: {
-        index: false,
-        follow: false,
-      },
-    }),
-  };
+export function absoluteUrl(path = "/") {
+  const base =
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ??
+    "http://localhost:3000";
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function createId(prefix?: string) {
+  const id =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().replace(/-/g, "")
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+  return prefix ? `${prefix}_${id}` : id;
+}
+
+export function truncate(value: string, length = 80) {
+  if (value.length <= length) return value;
+  return `${value.slice(0, length - 1).trimEnd()}…`;
+}
+
+export function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
