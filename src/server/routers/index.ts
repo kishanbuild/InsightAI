@@ -93,12 +93,13 @@ export const fileRouter = createTRPCRouter({
         await ingestPdf({ fileId: file.id, url: file.url });
         return { success: true as const };
       } catch (error) {
+        if (!(error instanceof PdfIngestError)) {
+          console.error(`[files] retryFileProcessing failed for ${file.id}`, error);
+        }
         const message =
           error instanceof PdfIngestError
             ? error.message
-            : error instanceof Error
-              ? error.message
-              : "Indexing failed. Check the document and retry.";
+            : "Indexing failed. Check the document and retry.";
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message,

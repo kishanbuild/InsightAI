@@ -207,10 +207,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("[message] POST failed", error);
-    return jsonError(
-      error instanceof Error ? error.message : "Failed to generate response",
-      500,
-    );
+    return jsonError("Failed to generate response. Please try again.", 500);
   }
 }
 

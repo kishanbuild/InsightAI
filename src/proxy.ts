@@ -12,10 +12,26 @@ const hasValidClerkKeys = Boolean(
     !secretKey.includes("your_clerk_secret_key"),
 );
 
+const isProduction =
+  process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
 const clerkHandler = clerkMiddleware();
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   if (!hasValidClerkKeys) {
+    if (isProduction) {
+      const path = request.nextUrl.pathname;
+      if (path.startsWith("/api/") || path.startsWith("/trpc/")) {
+        // Keep public health checks and signature-verified webhooks reachable.
+        if (path === "/api/health" || path === "/api/webhook/stripe") {
+          return NextResponse.next();
+        }
+        return NextResponse.json(
+          { error: "Authentication service is not configured." },
+          { status: 503 },
+        );
+      }
+    }
     return NextResponse.next();
   }
   return clerkHandler(request, event);

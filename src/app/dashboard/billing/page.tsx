@@ -14,12 +14,24 @@ import { cn, formatDate } from "@/lib/utils";
 export default function BillingPage() {
   const [interval, setInterval] = useState<"monthly" | "yearly">("monthly");
   const info = trpc.billing.info.useQuery();
+  const navigateToStripe = (url: string) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:") {
+        window.location.href = parsed.toString();
+        return;
+      }
+    } catch {
+      // ignore invalid URL
+    }
+    toast.error("Invalid billing redirect URL");
+  };
   const checkout = trpc.billing.createCheckoutSession.useMutation({
-    onSuccess: ({ url }) => { window.location.href = url; },
+    onSuccess: ({ url }) => navigateToStripe(url),
     onError: (error) => toast.error("Checkout isn’t available", { description: error.message }),
   });
   const portal = trpc.billing.createCustomerPortal.useMutation({
-    onSuccess: ({ url }) => { window.location.href = url; },
+    onSuccess: ({ url }) => navigateToStripe(url),
     onError: (error) => toast.error("Billing portal isn’t available", { description: error.message }),
   });
 

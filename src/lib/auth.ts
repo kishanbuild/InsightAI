@@ -2,9 +2,18 @@ import { db } from "@/db";
 import { users, type User } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-export const clerkEnabled =
-  Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-  Boolean(process.env.CLERK_SECRET_KEY);
+const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
+const clerkSecretKey = process.env.CLERK_SECRET_KEY?.trim();
+
+export const clerkEnabled = Boolean(
+  clerkPublishableKey &&
+    clerkSecretKey &&
+    !clerkPublishableKey.includes("your_clerk_publishable_key") &&
+    !clerkSecretKey.includes("your_clerk_secret_key"),
+);
+
+const isProduction =
+  process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
 
 export const DEMO_USER_ID = "demo-user";
 export const DEMO_USER_EMAIL = "demo@insightai.local";
@@ -16,9 +25,15 @@ export interface SessionUser {
   imageUrl: string | null;
 }
 
-/** Server-side user resolution with a key-free demo fallback. */
+/** Server-side user resolution. Fails closed in production if Clerk is unconfigured. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (!clerkEnabled) {
+    if (isProduction) {
+      console.error(
+        "[auth] Clerk keys are missing or invalid in production; refusing demo fallback.",
+      );
+      return null;
+    }
     return {
       id: DEMO_USER_ID,
       email: DEMO_USER_EMAIL,
