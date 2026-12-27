@@ -154,6 +154,7 @@ export const fileRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       await ownedFile(input.fileId, ctx.user.id);
+      const now = new Date();
       const [message] = await db
         .insert(messages)
         .values({
@@ -162,6 +163,8 @@ export const fileRouter = createTRPCRouter({
           isUserMessage: input.isUserMessage,
           fileId: input.fileId,
           userId: ctx.user.id,
+          createdAt: now,
+          updatedAt: now,
         })
         .returning();
       return message;

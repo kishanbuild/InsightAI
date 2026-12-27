@@ -50,6 +50,7 @@ async function onUploadComplete({
   };
 }) {
   const fileId = createId("file");
+  const now = new Date();
   await db.insert(files).values({
     id: fileId,
     name: file.name,
@@ -57,6 +58,8 @@ async function onUploadComplete({
     key: file.key,
     userId: metadata.userId,
     uploadStatus: "PROCESSING",
+    createdAt: now,
+    updatedAt: now,
   });
 
   let indexed = false;
