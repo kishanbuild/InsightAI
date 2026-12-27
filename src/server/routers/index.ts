@@ -10,7 +10,6 @@ import { clerkEnabled, getSessionUser } from "@/lib/auth";
 import { publicProcedure } from "@/server/trpc";
 import { deletePineconeNamespace, hasPinecone } from "@/lib/pinecone";
 import { getUserUsage } from "@/lib/usage";
-import { deleteLocalUpload, isLocalStorageUrl, readLocalUpload } from "@/lib/storage";
 
 const fileIdSchema = z.string().min(1).max(64);
 
@@ -71,9 +70,6 @@ export const fileRouter = createTRPCRouter({
       await deleteFileChunks(file.id);
       await db.delete(files).where(eq(files.id, file.id));
 
-      if (isLocalStorageUrl(file.url)) {
-        await deleteLocalUpload(file.id).catch(() => undefined);
-      }
       if (file.key && process.env.UPLOADTHING_TOKEN) {
         try {
           const { UTApi } = await import("uploadthing/server");
@@ -94,12 +90,7 @@ export const fileRouter = createTRPCRouter({
         .set({ uploadStatus: "PROCESSING", updatedAt: new Date() })
         .where(eq(files.id, file.id));
       try {
-        if (isLocalStorageUrl(file.url)) {
-          const buffer = await readLocalUpload(file.id);
-          await ingestPdf({ fileId: file.id, buffer });
-        } else {
-          await ingestPdf({ fileId: file.id, url: file.url });
-        }
+        await ingestPdf({ fileId: file.id, url: file.url });
         return { success: true as const };
       } catch (error) {
         const message =
@@ -185,9 +176,8 @@ export const subscriptionRouter = createTRPCRouter({
   uploadConfig: protectedProcedure.query(async ({ ctx }) => {
     const usage = await getUserUsage(ctx.user.id);
     return {
-      provider: process.env.UPLOADTHING_TOKEN
-        ? ("uploadthing" as const)
-        : ("local" as const),
+      provider: "uploadthing" as const,
+      configured: Boolean(process.env.UPLOADTHING_TOKEN),
       plan: usage.plan.plan,
       maxSizeMB: usage.plan.isPro ? 16 : 4,
       remaining: usage.remaining,

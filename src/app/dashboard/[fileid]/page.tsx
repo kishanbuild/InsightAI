@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { files } from "@/db/schema";
 import { ensureUser, getSessionUser } from "@/lib/auth";
 import { DocumentWorkspace } from "@/components/workspace/DocumentWorkspace";
-import { isLocalStorageUrl } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +21,7 @@ export default async function FileWorkspacePage({ params }: { params: Promise<{ 
       file={{
         id: file.id,
         name: file.name,
-        url: isLocalStorageUrl(file.url) ? `/api/file/${file.id}` : file.url,
+        url: file.url,
         uploadStatus: file.uploadStatus,
         pageCount: file.pageCount,
       }}

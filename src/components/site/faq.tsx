@@ -14,8 +14,8 @@ export const FAQS = [
     answer: "A remote PDF URL is still a server-side network request. Without validation, it could be used to reach cloud metadata or services on your private network. InsightAI accepts HTTPS only, allowlists document hosts, rejects private and reserved ranges, and validates every redirect again.",
   },
   {
-    question: "Do I need API keys to try the workspace?",
-    answer: "No. Local demo mode stores uploads on disk and uses deterministic lexical retrieval, so uploading and asking questions still works. Add OpenAI and Pinecone keys for neural embeddings and gpt-4o-mini answers; add Clerk, UploadThing, and Stripe for their production integrations.",
+    question: "How are uploaded PDFs stored and processed?",
+    answer: "PDFs upload directly to UploadThing over HTTPS. Once stored, the server validates the URL, extracts page text in order, splits long pages into overlapping 1,200-character windows, and indexes embeddings in a private Pinecone namespace keyed by the file ID.",
   },
   {
     question: "Where is my conversation stored?",

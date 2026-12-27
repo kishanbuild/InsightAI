@@ -139,75 +139,6 @@ export function UploadModal({
     },
   );
 
-  const startLocalUpload = useCallback(
-    (file: File) => {
-      setErrorMessage(null);
-      setStage("uploading");
-      setProgress(2);
-      const form = new FormData();
-      form.append("file", file);
-
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/upload/local");
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          setProgress(Math.max(3, Math.round((event.loaded / event.total) * 88)));
-        }
-      };
-      xhr.upload.onload = () => {
-        setProgress(92);
-        setStage("indexing");
-      };
-      xhr.onload = () => {
-        let payload: {
-          error?: string;
-          file?: { uploadStatus?: "PROCESSING" | "SUCCESS" | "FAILED" };
-        } = {};
-        try {
-          payload = JSON.parse(xhr.responseText);
-        } catch {
-          // ignore malformed error body
-        }
-        if (
-          xhr.status >= 200 &&
-          xhr.status < 300 &&
-          payload.file?.uploadStatus === "SUCCESS"
-        ) {
-          void complete();
-        } else if (
-          xhr.status >= 200 &&
-          xhr.status < 300 &&
-          payload.file?.uploadStatus === "FAILED"
-        ) {
-          const message = payload.error ?? "Retry indexing from the library.";
-          setErrorMessage(message);
-          setStage("error");
-          void Promise.all([
-            utils.files.getUserFiles.invalidate(),
-            utils.subscription.get.invalidate(),
-          ]);
-          toast.error("The PDF was uploaded but couldn’t be indexed", {
-            description: message,
-          });
-        } else {
-          const message = payload.error ?? `Server responded ${xhr.status}`;
-          setErrorMessage(message);
-          setStage("error");
-          toast.error("Upload failed", {
-            description: message,
-          });
-        }
-      };
-      xhr.onerror = () => {
-        setErrorMessage("Network error while uploading the document.");
-        setStage("error");
-        toast.error("Upload failed", { description: "Network error" });
-      };
-      xhr.send(form);
-    },
-    [complete, utils.files.getUserFiles, utils.subscription.get],
-  );
-
   const handleFiles = useCallback(
     async (fileList: FileList | File[] | null) => {
       const file = fileList?.[0];
@@ -219,14 +150,34 @@ export function UploadModal({
         toast.error("Only PDF documents are supported");
         return;
       }
-      const maxMB = config.data?.maxSizeMB ?? 4;
+      if (config.isError) {
+        const message =
+          config.error.message || "Unable to verify upload configuration.";
+        setErrorMessage(message);
+        setStage("error");
+        toast.error("Upload unavailable", { description: message });
+        return;
+      }
+      if (!config.data) {
+        toast.error("Upload route is still loading. Try again in a moment.");
+        return;
+      }
+      if (!config.data.configured) {
+        const message =
+          "UploadThing is not configured. Set UPLOADTHING_TOKEN in your environment.";
+        setErrorMessage(message);
+        setStage("error");
+        toast.error("Upload unavailable", { description: message });
+        return;
+      }
+      const maxMB = config.data.maxSizeMB;
       if (file.size > maxMB * 1024 * 1024) {
         toast.error(`PDF exceeds your ${maxMB} MB plan limit`, {
           description: "Upgrade to Pro for 16 MB uploads.",
         });
         return;
       }
-      if ((config.data?.remaining ?? 1) <= 0) {
+      if (config.data.remaining <= 0) {
         toast.error("Document quota reached", {
           description: "Delete a document or upgrade to Pro.",
         });
@@ -238,25 +189,22 @@ export function UploadModal({
       setStage("uploading");
       setProgress(2);
 
-      if (config.data?.provider === "uploadthing") {
-        try {
-          await uploadthing.startUpload([file]);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "Upload could not be started.";
-          setErrorMessage(message);
-          setStage("error");
-          toast.error("Upload could not be started", { description: message });
-        }
-      } else {
-        startLocalUpload(file);
+      try {
+        await uploadthing.startUpload([file]);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Upload could not be started.";
+        setErrorMessage(message);
+        setStage("error");
+        toast.error("Upload could not be started", { description: message });
       }
     },
-    [config.data, startLocalUpload, uploadthing],
+    [config.data, config.error, config.isError, uploadthing],
   );
 
   const busy = stage === "uploading" || stage === "indexing";
   const activeStep = stage === "uploading" ? 0 : stage === "indexing" ? 1 : 2;
+  const maxBytes = (config.data?.maxSizeMB ?? 4) * 1024 * 1024;
 
   return (
     <Dialog
@@ -273,7 +221,9 @@ export function UploadModal({
           <DialogDescription>
             {config.data
               ? `${config.data.plan === "pro" ? "Pro" : "Free"} plan · up to ${config.data.maxSizeMB} MB · ${config.data.remaining} document slots remaining`
-              : "Preparing your upload route…"}
+              : config.isError
+                ? `Couldn’t load upload route: ${config.error.message}`
+                : "Preparing your upload route…"}
           </DialogDescription>
         </DialogHeader>
 
@@ -453,18 +403,14 @@ export function UploadModal({
             <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <UploadCloud className="size-3" />
-                {config.data?.provider === "uploadthing"
-                  ? "UploadThing storage"
-                  : "Local demo storage"}
+                UploadThing storage
               </span>
               <span className="font-mono">
-                {formatBytes((config.data?.maxSizeMB ?? 4) * 1024 * 1024)} max
+                {formatBytes(maxBytes)} max
               </span>
             </div>
           )}
         </div>
-
-        
       </DialogContent>
     </Dialog>
   );

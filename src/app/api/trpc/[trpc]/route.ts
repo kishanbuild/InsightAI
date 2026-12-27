@@ -12,9 +12,7 @@ const handler = (req: NextRequest) =>
     router: appRouter,
     createContext: createTRPCContext,
     onError({ error, path }) {
-      if (process.env.NODE_ENV === "development") {
-        console.error(`[trpc] ${path ?? "<no-path>"}: ${error.message}`);
-      }
+      console.error(`[trpc] ${path ?? "<no-path>"}: ${error.message}`);
     },
   });
 
