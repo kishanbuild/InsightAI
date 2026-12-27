@@ -1,3 +1,7 @@
+// Reference schema for InsightAI. The runtime data layer uses Drizzle ORM
+// (see src/db/schema.ts) per the platform convention; this Prisma model is
+// kept as the canonical documentation of the User / File / Message contract.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,49 +14,64 @@ datasource db {
 model User {
   id                     String    @id
   email                  String    @unique
-  stripeCustomerId       String?   @unique @map("stripe_customer_id")
-  stripeSubscriptionId   String?   @unique @map("stripe_subscription_id")
-  stripePriceId          String?   @map("stripe_price_id")
-  stripeCurrentPeriodEnd DateTime? @map("stripe_current_period_end")
-  File                   File[]
-  Message                Message[]
+  stripeCustomerId       String?   @unique
+  stripeSubscriptionId   String?   @unique
+  stripePriceId          String?
+  stripeCurrentPeriodEnd DateTime?
+  createdAt              DateTime  @default(now())
+
+  files    File[]
+  messages Message[]
 }
 
 model File {
   id           String       @id @default(cuid())
   name         String
-  uploadStatus UploadStatus @default(PENDING)
   url          String
-  key          String
+  key          String?
+  uploadStatus UploadStatus @default(PROCESSING)
+  pageCount    Int?         @default(0)
+  userId       String
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
-  userId       String?
-  User         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages     Message[]
-  errorMessage String?
 
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+  chunks   Chunk[]
+
+  @@index([userId])
   @@index([userId, createdAt])
-  @@index([key])
 }
 
 model Message {
-  id            String   @id @default(cuid())
-  text          String
+  id           String   @id @default(cuid())
+  text         String
   isUserMessage Boolean
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  userId        String?
-  fileId        String?
-  File          File?    @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  User          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId       String
+  userId       String
+  createdAt    DateTime @default(now())
 
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
   @@index([fileId, createdAt])
-  @@index([userId])
+}
+
+model Chunk {
+  id        String   @id @default(cuid())
+  fileId    String
+  page      Int
+  content   String
+  embedding Json?
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
 }
 
 enum UploadStatus {
-  PENDING
   PROCESSING
-  FAILED
   SUCCESS
+  FAILED
 }
