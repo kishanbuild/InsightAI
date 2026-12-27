@@ -9,13 +9,50 @@ import { ClerkSafe } from "@/components/clerk-safe";
 import { Toaster } from "sonner";
 import "./globals.css";
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://insightai.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
   title: {
-    default: "InsightAI — Ask any PDF. Verify every sentence.",
+    default: "InsightAI — Ask the document. Keep the evidence.",
     template: "%s · InsightAI",
   },
   description:
-    "Read papers, contracts, and manuals alongside an AI that cites the exact page. Isolated per document, streamed in real time.",
+    "Citation-grounded PDF intelligence. Interrogate dense papers, contracts, and manuals alongside an AI that cites the exact page—isolated per document and streamed in real time.",
+  keywords: [
+    "InsightAI",
+    "PDF RAG",
+    "AI PDF chat",
+    "citation-grounded AI",
+    "Pinecone",
+    "OpenAI",
+    "Next.js",
+    "Drizzle ORM",
+  ],
+  authors: [{ name: "Kishan Patel", url: "https://github.com/kishanbuild/" }],
+  creator: "kishanbuild",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: appUrl,
+    siteName: "InsightAI",
+    title: "InsightAI — Ask the document. Keep the evidence.",
+    description:
+      "InsightAI turns dense PDFs into cited, searchable conversations—so you can move from question to proof without losing the page.",
+    images: [{ url: "/Showcase.png", width: 1600, height: 1000, alt: "InsightAI PDF RAG Workspace" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "InsightAI — Ask the document. Keep the evidence.",
+    description:
+      "Citation-grounded PDF intelligence with isolated Pinecone namespaces, real-time streaming, and split-pane viewing.",
+    creator: "@kishanbuild",
+    images: ["/Showcase.png"],
+  },
 };
 
 export const viewport: Viewport = {
