@@ -33,13 +33,18 @@ Each uploaded document goes through SSRF-validated ingestion (`pdf-parse` + over
 - **Under the Hood RAG Stepper** (`src/components/landing/WorkflowStepper.tsx`): Keyboard-navigable 4-stage pipeline walkthrough (*Upload & guard → Parse & chunk → Namespace embed → Cited stream*) with asymmetric blur-smoothed transitions.
 - **Split-Screen Workspace & Dashboard** (`src/components/workspace/`, `src/components/dashboard/`): Library management, drag-and-drop UploadThing or local demo uploads, Stripe billing portal, `react-pdf` controls, and persistent streaming chat.
 
-### Live Walkthrough
+### Visual Walkthrough
 
 <div align="center">
-  <img src="./public/insightai-demo.gif" alt="InsightAI Interactive Walkthrough" width="88%" />
+  <img src="./public/insightai-studio.png" alt="InsightAI Split-Pane PDF and Streaming Citation Chat" width="100%" />
 </div>
 
-- **Full-resolution captures**: [`public/insightai-demo.webm`](./public/insightai-demo.webm) · [`public/Hero.png`](./public/Hero.png) · [`public/Features.png`](./public/Features.png) · [`public/Pricing.png`](./public/Pricing.png)
+<p align="center">
+  <img src="./public/Features.png" alt="InsightAI Playable Capabilities Bento" width="49%" />
+  <img src="./public/Workflow.png" alt="InsightAI Four-Step Under the Hood RAG Stepper" width="49%" />
+</p>
+
+- **Full captures**: [`public/Showcase.png`](./public/Showcase.png) · [`public/Hero.png`](./public/Hero.png) · [`public/Features.png`](./public/Features.png) · [`public/Workflow.png`](./public/Workflow.png) · [`public/Pricing.png`](./public/Pricing.png) · [`public/insightai-studio.png`](./public/insightai-studio.png) · [`public/insightai-bento.png`](./public/insightai-bento.png)
 
 ---
 
