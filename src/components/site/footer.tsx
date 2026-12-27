@@ -26,6 +26,24 @@ export function Footer() {
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-[1.7] text-muted-foreground">A citation-grounded reader for papers, contracts, technical manuals, and anything else worth checking twice.</p>
             <div className="mt-5 inline-flex items-center gap-2 font-mono text-[9px] text-muted-foreground"><span className="size-1.5 rounded-full bg-success" /> All systems operational</div>
+            <div className="mt-4 flex items-center gap-4">
+              <a
+                href="https://github.com/kishanbuild/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                GitHub <ArrowUpRight className="size-3" />
+              </a>
+              <a
+                href="https://x.com/kishanbuild"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                X <ArrowUpRight className="size-3" />
+              </a>
+            </div>
           </div>
           {LINKS.map((column) => (
             <div key={column.title}>
