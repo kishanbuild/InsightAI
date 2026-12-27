@@ -1,40 +1,31 @@
-import { db } from "@/db";
-import { currentUser } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
-import ClientPdfPage from "./ClientPdfPage";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { files } from "@/db/schema";
+import { ensureUser, getSessionUser } from "@/lib/auth";
+import { DocumentWorkspace } from "@/components/workspace/DocumentWorkspace";
+import { isLocalStorageUrl } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ fileid: string }>;
-}) {
+export default async function FileWorkspacePage({ params }: { params: Promise<{ fileid: string }> }) {
   const { fileid } = await params;
+  const session = await getSessionUser();
+  if (!session) redirect("/");
+  await ensureUser(session.id, session.email);
 
-  let user = null;
-  try {
-    user = await currentUser();
-  } catch {
-    user = null;
-  }
-
-  if (!user?.id) {
-    redirect(`/auth-callback?origin=dashboard/${fileid}`);
-  }
-
-  const file = await db.file.findFirst({
-    where: {
-      id: fileid,
-      userId: user.id,
-    },
-    select: {
-      id: true,
-      url: true,
-    },
-  });
-
+  const [file] = await db.select().from(files).where(and(eq(files.id, fileid), eq(files.userId, session.id))).limit(1);
   if (!file) notFound();
 
-  return <ClientPdfPage file={file} />;
+  return (
+    <DocumentWorkspace
+      file={{
+        id: file.id,
+        name: file.name,
+        url: isLocalStorageUrl(file.url) ? `/api/file/${file.id}` : file.url,
+        uploadStatus: file.uploadStatus,
+        pageCount: file.pageCount,
+      }}
+    />
+  );
 }
