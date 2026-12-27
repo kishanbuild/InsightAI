@@ -20,7 +20,7 @@ export function Hero() {
           <motion.div variants={{ hidden: { opacity: 0 }, show: { opacity: 1 } }}>
             <a
               href="#capabilities"
-              className="pressable focus-ring inline-flex items-center gap-2 rounded-full border border-border bg-paper/85 px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)] backdrop-blur-sm transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-foreground"
+              className="pressable focus-ring inline-flex items-center gap-2 rounded-full border border-border bg-paper/85 px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)] backdrop-blur-sm transition-colors duration-150 hover:border-(--border-strong) hover:text-foreground"
             >
               <span className="size-1.5 rounded-full bg-accent" />
               Citation-grounded PDF intelligence

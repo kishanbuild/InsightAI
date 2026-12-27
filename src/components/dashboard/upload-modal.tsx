@@ -279,7 +279,7 @@ export function UploadModal({
                   <motion.div
                     animate={{ y: dragActive ? -7 : 0, rotate: dragActive ? -4 : 0 }}
                     transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                    className="relative h-14 w-11 rounded-[3px] border border-border bg-card shadow-[var(--shadow-card)]"
+                    className="relative h-14 w-11 rounded-[3px] border border-border bg-card shadow-(--shadow-card)"
                   >
                     <span className="absolute right-0 top-0 size-3 border-b border-l border-border bg-muted" />
                     <UploadCloud className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-accent" />
