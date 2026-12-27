@@ -10,7 +10,6 @@ import { easeOut } from "@/lib/motion";
 export function Hero() {
   return (
     <section className="relative overflow-hidden pb-24 pt-32 md:pb-32 md:pt-40">
-      <div className="grid-surface mask-fade-b pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px] opacity-45" />
       <div className="container-page">
         <motion.div
           initial="hidden"
