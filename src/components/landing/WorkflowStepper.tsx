@@ -153,7 +153,7 @@ export function WorkflowStepper() {
                 key={item.id}
                 type="button"
                 onClick={() => setActive(index)}
-                className={cn("focus-ring relative flex items-center gap-3 border-b border-r border-border px-3 py-4 text-left transition-colors last:border-r-0 md:border-b-0 md:px-5", active === index ? "text-foreground" : "text-muted-foreground hover:bg-paper/50 hover:text-foreground")}
+                className={cn("pressable focus-ring relative flex items-center gap-3 border-b border-r border-border px-3 py-4 text-left transition-colors duration-150 last:border-r-0 md:border-b-0 md:px-5", active === index ? "text-foreground" : "text-muted-foreground hover:bg-paper/50 hover:text-foreground")}
               >
                 {active === index && <motion.span layoutId="workflow-active-step" transition={layoutSpring} className="absolute inset-x-0 bottom-[-1px] h-[2px] bg-accent" />}
                 <span className={cn("font-mono text-[9px]", active === index && "text-accent")}>{item.number}</span>
@@ -166,9 +166,9 @@ export function WorkflowStepper() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={step.id}
-                initial={{ opacity: 0, x: 12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -8 }}
+                initial={{ opacity: 0, x: 10, filter: "blur(2px)" }}
+                animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, x: -6, filter: "blur(2px)", transition: { duration: 0.14, ease: easeOut } }}
                 transition={{ duration: 0.22, ease: easeOut }}
                 className="grid min-h-[440px] lg:grid-cols-[0.85fr_1.15fr]"
               >

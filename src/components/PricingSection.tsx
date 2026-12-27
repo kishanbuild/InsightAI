@@ -61,7 +61,7 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
             <p className="mb-5 max-w-sm text-[15px] leading-[1.7] text-muted-foreground">Both plans use the same cited retrieval pipeline. Pro is for longer documents and more of them.</p>
             <div className="inline-flex rounded-full border border-border bg-paper p-1 shadow-[var(--shadow-card)]">
               {[{ label: "Monthly", value: false }, { label: "Annual · save 33%", value: true }].map((option) => (
-                <button key={option.label} type="button" onClick={() => setAnnual(option.value)} className={cn("focus-ring relative rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors", annual === option.value ? "text-foreground" : "text-muted-foreground")}>
+                <button key={option.label} type="button" onClick={() => setAnnual(option.value)} className={cn("pressable focus-ring relative rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-150", annual === option.value ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                   {annual === option.value && <motion.span layoutId="pricing-period" transition={layoutSpring} className="absolute inset-0 rounded-full bg-muted" />}
                   <span className="relative">{option.label}</span>
                 </button>
@@ -71,7 +71,7 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-2">
-          <article className="rounded-[18px] bg-paper p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <article className="hover-lift rounded-[18px] bg-paper p-6 shadow-[var(--shadow-card)] sm:p-8">
             <div className="flex items-center justify-between"><h3 className="text-xl font-medium tracking-[-0.03em]">Free</h3><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">No card</span></div>
             <p className="mt-2 text-sm text-muted-foreground">A careful reader for your next paper.</p>
             <div className="mt-8 flex items-end gap-2"><span className="text-5xl font-medium tracking-[-0.05em]">$0</span><span className="pb-1 text-sm text-muted-foreground">forever</span></div>
@@ -81,8 +81,8 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
             </div>
           </article>
 
-          <article className="relative rounded-[18px] border border-accent-border bg-paper p-6 shadow-[var(--shadow-raised)] sm:p-8">
-            <div className="absolute inset-x-8 top-0 h-px bg-accent" />
+          <article className="hover-lift relative rounded-[18px] border border-accent-border bg-paper p-6 shadow-[var(--shadow-raised)] sm:p-8">
+            <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/80 to-transparent" />
             <div className="flex items-center justify-between"><h3 className="text-xl font-medium tracking-[-0.03em]">Pro</h3><span className="font-mono text-[9px] uppercase tracking-wider text-accent">For the long reading list</span></div>
             <p className="mt-2 text-sm text-muted-foreground">Whole textbooks, filings, and contracts.</p>
             <div className="mt-8 flex items-end gap-2"><span className="flex items-end text-5xl font-medium tracking-[-0.05em]">$<RollingNumber value={annual ? 8 : 12} /></span><span className="pb-1 text-sm text-muted-foreground">/ month</span></div>

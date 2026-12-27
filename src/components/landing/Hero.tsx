@@ -21,9 +21,9 @@ export function Hero() {
           <motion.div variants={{ hidden: { opacity: 0 }, show: { opacity: 1 } }}>
             <a
               href="#capabilities"
-              className="focus-ring inline-flex items-center gap-2 rounded-full border border-border bg-paper/80 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)] backdrop-blur-sm transition-colors hover:border-[var(--border-strong)] hover:text-foreground"
+              className="pressable focus-ring inline-flex items-center gap-2 rounded-full border border-border bg-paper/85 px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)] backdrop-blur-sm transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-foreground"
             >
-              <span className="animate-live-dot size-1.5 rounded-full bg-accent" />
+              <span className="size-1.5 rounded-full bg-accent" />
               Citation-grounded PDF intelligence
               <ChevronRight className="size-3" />
             </a>
@@ -89,9 +89,9 @@ export function Hero() {
 
         <motion.div
           id="playground"
-          initial={{ opacity: 0, y: 24, scale: 0.985 }}
+          initial={{ opacity: 0, y: 20, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ delay: 0.34, duration: 0.75, ease: easeOut }}
+          transition={{ delay: 0.28, duration: 0.65, ease: easeOut }}
           className="mt-14 scroll-mt-28 md:mt-20"
         >
           <div className="mb-3 flex items-end justify-between px-1">

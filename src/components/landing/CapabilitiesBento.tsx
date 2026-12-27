@@ -37,26 +37,24 @@ function CardFrame({
   children: ReactNode;
 }) {
   return (
-    <motion.article
-      whileHover={{ y: -2 }}
-      transition={snappy}
+    <article
       className={cn(
-        "card-surface group relative flex h-full min-h-[385px] flex-col overflow-hidden rounded-2xl transition-shadow duration-200 hover:shadow-[var(--shadow-raised)]",
+        "card-surface hover-lift group relative flex h-full min-h-[385px] flex-col overflow-hidden rounded-2xl",
         className,
       )}
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
         <div className="flex items-baseline gap-3">
-          <span className="font-mono text-[10px] text-accent">{index}</span>
+          <span className="font-mono text-[10px] tabular-nums text-accent">{index}</span>
           <h3 className="text-[14.5px] font-medium tracking-[-0.015em]">{title}</h3>
         </div>
-        <span className="size-1.5 rounded-full bg-foreground/15 transition-colors group-hover:bg-accent" />
+        <span className="size-1.5 rounded-full bg-foreground/15 transition-colors duration-150 group-hover:bg-accent" />
       </div>
       <div className="flex-1 p-5">{children}</div>
       <p className="border-t border-border px-5 py-4 text-[13px] leading-relaxed text-muted-foreground">
         {copy}
       </p>
-    </motion.article>
+    </article>
   );
 }
 
@@ -118,10 +116,10 @@ function CitationDemo() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.blockquote
               key={citation.page}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }}
-              transition={{ duration: 0.18, ease: easeOut }}
+              initial={{ opacity: 0, y: 6, filter: "blur(2px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -4, filter: "blur(2px)", transition: { duration: 0.12, ease: easeOut } }}
+              transition={{ duration: 0.2, ease: easeOut }}
               className="flex h-full flex-col"
             >
               <div className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
@@ -359,9 +357,9 @@ function SecurityDemo() {
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${result.ok}-${result.message}`}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: 5, filter: "blur(2px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -3, filter: "blur(2px)", transition: { duration: 0.12, ease: easeOut } }}
             transition={{ duration: 0.18, ease: easeOut }}
             className={cn(
               "mt-4 flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-[10px]",

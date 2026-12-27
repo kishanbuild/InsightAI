@@ -28,7 +28,7 @@ function NavLink({ href, label, onClick }: { href: string; label: string; onClic
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="focus-ring relative rounded-lg px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="pressable focus-ring relative rounded-lg px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
     >
       {hovered && (
         <motion.span
@@ -65,7 +65,7 @@ export function Navbar() {
         animate={{ maxWidth: scrolled ? 790 : 1184 }}
         transition={fluid}
         className={cn(
-          "pointer-events-auto flex w-full items-center justify-between gap-3 rounded-2xl border px-2.5 py-2 transition-[background-color,box-shadow,border-color] duration-300",
+          "pointer-events-auto flex w-full items-center justify-between gap-3 rounded-2xl border px-2.5 py-2 transition-[background-color,box-shadow,border-color] duration-200 ease-[var(--ease-out-strong)]",
           scrolled
             ? "border-border bg-background/85 shadow-[var(--shadow-card)] backdrop-blur-xl"
             : "border-transparent bg-transparent",

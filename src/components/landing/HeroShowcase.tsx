@@ -151,12 +151,12 @@ export function HeroShowcase() {
   return (
     <div className="overflow-hidden rounded-[18px] bg-paper shadow-[var(--shadow-raised)]">
       <div className="flex h-11 items-center border-b border-border bg-paper px-4">
-        <div className="flex gap-1.5" aria-hidden="true">
-          <span className="size-2 rounded-full bg-[#df6151]" />
-          <span className="size-2 rounded-full bg-[#d6a84c]" />
-          <span className="size-2 rounded-full bg-[#64a975]" />
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="size-2 rounded-full bg-foreground/12" />
+          <span className="size-2 rounded-full bg-foreground/12" />
+          <span className="size-2 rounded-full bg-foreground/12" />
         </div>
-        <div className="mx-auto flex items-center gap-2 rounded-md bg-muted px-3 py-1 font-mono text-[10px] text-muted-foreground">
+        <div className="mx-auto flex items-center gap-2 rounded-md border border-border bg-muted/70 px-3 py-1 font-mono text-[10px] text-muted-foreground">
           <FileText className="size-3" /> attention-is-all-you-need.pdf
         </div>
         <span className="hidden items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-success sm:flex">
@@ -221,10 +221,10 @@ export function HeroShowcase() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={question.id}
-                initial={{ opacity: 0, x: 8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -6 }}
-                transition={{ duration: 0.18, ease: easeOut }}
+                initial={{ opacity: 0, x: 8, filter: "blur(2px)" }}
+                animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, x: -6, filter: "blur(2px)", transition: { duration: 0.14, ease: easeOut } }}
+                transition={{ duration: 0.2, ease: easeOut }}
               >
                 <div className="ml-auto max-w-[90%] border-l-2 border-foreground/70 pl-3 text-[13px] font-medium leading-5">
                   {question.short}
