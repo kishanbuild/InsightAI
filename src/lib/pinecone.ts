@@ -20,7 +20,7 @@ export function getPinecone(): Pinecone {
 }
 
 export function getPineconeIndex() {
-  return getPinecone().index(PINECONE_INDEX_NAME);
+  return getPinecone().index({ name: PINECONE_INDEX_NAME });
 }
 
 export async function deletePineconeNamespace(namespace: string) {

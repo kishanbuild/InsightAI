@@ -1,10 +1,13 @@
 import "server-only";
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 export const LOCAL_UPLOAD_PREFIX = "/uploads/";
-const UPLOAD_DIR = path.join(process.cwd(), ".uploads");
+const UPLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "insightai-uploads")
+  : path.join(process.cwd(), ".uploads");
 
 export function isLocalStorageUrl(url: string): boolean {
   return url.startsWith(LOCAL_UPLOAD_PREFIX);

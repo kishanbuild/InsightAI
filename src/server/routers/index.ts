@@ -4,13 +4,13 @@ import { db } from "@/db";
 import { chunks, files, messages } from "@/db/schema";
 import { createTRPCRouter, protectedProcedure } from "@/server/trpc";
 import { TRPCError } from "@trpc/server";
-import { deleteFileChunks, ingestPdf } from "@/lib/pdf-ingest";
+import { deleteFileChunks, ingestPdf, PdfIngestError } from "@/lib/pdf-ingest";
 import { billingRouter } from "@/server/routers/billing";
 import { clerkEnabled, getSessionUser } from "@/lib/auth";
 import { publicProcedure } from "@/server/trpc";
 import { deletePineconeNamespace, hasPinecone } from "@/lib/pinecone";
 import { getUserUsage } from "@/lib/usage";
-import { deleteLocalUpload, isLocalStorageUrl } from "@/lib/storage";
+import { deleteLocalUpload, isLocalStorageUrl, readLocalUpload } from "@/lib/storage";
 
 const fileIdSchema = z.string().min(1).max(64);
 
@@ -94,12 +94,23 @@ export const fileRouter = createTRPCRouter({
         .set({ uploadStatus: "PROCESSING", updatedAt: new Date() })
         .where(eq(files.id, file.id));
       try {
-        await ingestPdf({ fileId: file.id, url: file.url });
+        if (isLocalStorageUrl(file.url)) {
+          const buffer = await readLocalUpload(file.id);
+          await ingestPdf({ fileId: file.id, buffer });
+        } else {
+          await ingestPdf({ fileId: file.id, url: file.url });
+        }
         return { success: true as const };
-      } catch {
+      } catch (error) {
+        const message =
+          error instanceof PdfIngestError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : "Indexing failed. Check the document and retry.";
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "Indexing failed. Check the document and retry.",
+          message,
         });
       }
     }),

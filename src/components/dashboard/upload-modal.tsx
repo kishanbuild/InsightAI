@@ -67,6 +67,7 @@ export function UploadModal({
   const [stage, setStage] = useState<Stage>("idle");
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const utils = trpc.useUtils();
@@ -80,6 +81,7 @@ export function UploadModal({
     setStage("idle");
     setProgress(0);
     setFileName(null);
+    setErrorMessage(null);
   }, []);
 
   const complete = useCallback(async () => {
@@ -114,19 +116,23 @@ export function UploadModal({
       async onClientUploadComplete(results) {
         const result = results[0];
         if (!result?.serverData.indexed) {
+          const message =
+            result?.serverData.indexError ?? "Retry indexing from the library.";
+          setErrorMessage(message);
           setStage("error");
           await Promise.all([
             utils.files.getUserFiles.invalidate(),
             utils.subscription.get.invalidate(),
           ]);
           toast.error("The PDF was uploaded but couldn’t be indexed", {
-            description: result?.serverData.indexError ?? "Retry indexing from the library.",
+            description: message,
           });
           return;
         }
         await complete();
       },
       onUploadError(error) {
+        setErrorMessage(error.message);
         setStage("error");
         toast.error("Upload failed", { description: error.message });
       },
@@ -135,6 +141,7 @@ export function UploadModal({
 
   const startLocalUpload = useCallback(
     (file: File) => {
+      setErrorMessage(null);
       setStage("uploading");
       setProgress(2);
       const form = new FormData();
@@ -172,22 +179,27 @@ export function UploadModal({
           xhr.status < 300 &&
           payload.file?.uploadStatus === "FAILED"
         ) {
+          const message = payload.error ?? "Retry indexing from the library.";
+          setErrorMessage(message);
           setStage("error");
           void Promise.all([
             utils.files.getUserFiles.invalidate(),
             utils.subscription.get.invalidate(),
           ]);
           toast.error("The PDF was uploaded but couldn’t be indexed", {
-            description: payload.error ?? "Retry indexing from the library.",
+            description: message,
           });
         } else {
+          const message = payload.error ?? `Server responded ${xhr.status}`;
+          setErrorMessage(message);
           setStage("error");
           toast.error("Upload failed", {
-            description: payload.error ?? `Server responded ${xhr.status}`,
+            description: message,
           });
         }
       };
       xhr.onerror = () => {
+        setErrorMessage("Network error while uploading the document.");
         setStage("error");
         toast.error("Upload failed", { description: "Network error" });
       };
@@ -222,15 +234,19 @@ export function UploadModal({
       }
 
       setFileName(file.name);
+      setErrorMessage(null);
       setStage("uploading");
       setProgress(2);
 
       if (config.data?.provider === "uploadthing") {
         try {
           await uploadthing.startUpload([file]);
-        } catch {
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Upload could not be started.";
+          setErrorMessage(message);
           setStage("error");
-          toast.error("Upload could not be started");
+          toast.error("Upload could not be started", { description: message });
         }
       } else {
         startLocalUpload(file);
@@ -319,7 +335,7 @@ export function UploadModal({
                 </div>
                 {stage === "error" && (
                   <p className="mt-3 text-center text-xs text-destructive">
-                    Indexing failed. Check the document or retry from the library.
+                    {errorMessage ?? "Indexing failed. Check the document or retry from the library."}
                   </p>
                 )}
                 <div className="mt-4 flex items-center justify-center gap-1.5 font-mono text-[10px] text-muted-foreground">
