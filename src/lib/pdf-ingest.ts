@@ -245,7 +245,7 @@ export async function ingestPdf({
     if (error instanceof PdfIngestError) throw error;
     console.error(`[ingest] ${fileId} failed`, error);
     throw new PdfIngestError(
-      error instanceof Error ? error.message : "Indexing failed",
+      "Indexing failed. Check the document or retry from the library.",
       "EMBEDDING_FAILED",
     );
   }

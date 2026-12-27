@@ -6,7 +6,7 @@ import { PLAN_LIMITS } from "@/lib/pdf-limits";
 import { assertCanUpload } from "@/lib/usage";
 import { db } from "@/db";
 import { files } from "@/db/schema";
-import { ingestPdf } from "@/lib/pdf-ingest";
+import { ingestPdf, PdfIngestError } from "@/lib/pdf-ingest";
 import { createId } from "@/lib/utils";
 
 const f = createUploadthing();
@@ -68,8 +68,11 @@ async function onUploadComplete({
     await ingestPdf({ fileId, url: file.ufsUrl ?? file.url });
     indexed = true;
   } catch (error) {
-    indexError = error instanceof Error ? error.message : "Indexing failed";
     console.error("[uploadthing] ingestion failed", error);
+    indexError =
+      error instanceof PdfIngestError && error.code !== "EMBEDDING_FAILED"
+        ? error.message
+        : "Indexing failed. Check the document or retry from the library.";
   }
 
   return { fileId, uploadedBy: metadata.userId, indexed, indexError };

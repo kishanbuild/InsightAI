@@ -18,6 +18,21 @@ import { useUploadThing } from "@/lib/uploadthing";
 
 type Stage = "idle" | "uploading" | "indexing" | "done" | "error";
 
+const SAFE_UPLOAD_ERROR =
+  "Indexing failed. Check the document or retry from the library.";
+
+function sanitizeClientError(message: string | null | undefined): string {
+  if (!message) return SAFE_UPLOAD_ERROR;
+  if (
+    /sk-[a-z0-9_-]{4,}|api[\s_-]?key|bearer\s+|postgres(ql)?:\/\/|platform\.openai\.com|pcsk_|whsec_/i.test(
+      message,
+    )
+  ) {
+    return SAFE_UPLOAD_ERROR;
+  }
+  return message;
+}
+
 const STEPS = [
   { id: "upload", label: "Upload & validate" },
   { id: "extract", label: "Extract pages & chunk" },
@@ -116,8 +131,7 @@ export function UploadModal({
       async onClientUploadComplete(results) {
         const result = results[0];
         if (!result?.serverData.indexed) {
-          const message =
-            result?.serverData.indexError ?? "Retry indexing from the library.";
+          const message = sanitizeClientError(result?.serverData.indexError);
           setErrorMessage(message);
           setStage("error");
           await Promise.all([
@@ -132,9 +146,10 @@ export function UploadModal({
         await complete();
       },
       onUploadError(error) {
-        setErrorMessage(error.message);
+        const message = sanitizeClientError(error.message);
+        setErrorMessage(message);
         setStage("error");
-        toast.error("Upload failed", { description: error.message });
+        toast.error("Upload failed", { description: message });
       },
     },
   );

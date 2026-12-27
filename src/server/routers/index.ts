@@ -93,11 +93,11 @@ export const fileRouter = createTRPCRouter({
         await ingestPdf({ fileId: file.id, url: file.url });
         return { success: true as const };
       } catch (error) {
-        if (!(error instanceof PdfIngestError)) {
+        if (!(error instanceof PdfIngestError) || error.code === "EMBEDDING_FAILED") {
           console.error(`[files] retryFileProcessing failed for ${file.id}`, error);
         }
         const message =
-          error instanceof PdfIngestError
+          error instanceof PdfIngestError && error.code !== "EMBEDDING_FAILED"
             ? error.message
             : "Indexing failed. Check the document and retry.";
         throw new TRPCError({

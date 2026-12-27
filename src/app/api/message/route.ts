@@ -141,6 +141,7 @@ export async function POST(request: Request) {
     ];
 
     let answer = "";
+    let failed = false;
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -168,14 +169,17 @@ export async function POST(request: Request) {
             }
           }
         } catch (error) {
+          failed = true;
           console.error("[message] streaming failed", error);
           if (!answer) {
-            answer =
-              "I hit an error while generating the answer. Please try again in a moment.";
-            controller.enqueue(encoder.encode(answer));
+            controller.enqueue(
+              encoder.encode(
+                "I hit an error while generating the answer. Please try again in a moment.",
+              ),
+            );
           }
         } finally {
-          if (answer.trim()) {
+          if (!failed && answer.trim()) {
             const finishedAt = new Date();
             try {
               await db.insert(messages).values({
