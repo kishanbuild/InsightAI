@@ -4,14 +4,17 @@
 
 **Ask the document. Keep the evidence.**
 
-Citation-grounded PDF intelligence with isolated semantic RAG, real-time token streaming, playable capability sandboxes, and split-pane document viewing.
+Citation-grounded PDF intelligence pairing SSRF-hardened ingestion, isolated Pinecone namespaces (with PostgreSQL `jsonb` cosine fallback), raw token streaming, and Stripe `basil` billing.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.4-black?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
-[![Pinecone](https://img.shields.io/badge/Pinecone-Vector_DB-000000)](https://www.pinecone.io/)
-[![Stripe](https://img.shields.io/badge/Stripe-Subscriptions-635BFF?logo=stripe&logoColor=white)](https://stripe.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](https://opensource.org/licenses/MIT)
+[![Next.js 16.4](https://img.shields.io/badge/Next.js-16.4-000000?style=flat-square&logo=nextdotjs)](https://nextjs.org/)
+[![React 19.2](https://img.shields.io/badge/React-19.2-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Drizzle ORM 0.45](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?style=flat-square&logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
+[![Pinecone](https://img.shields.io/badge/Vector_DB-Pinecone-000000?style=flat-square)](https://www.pinecone.io/)
+[![Stripe 18.5](https://img.shields.io/badge/Billing-Stripe_basil-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://stripe.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE)
+
+[Live Demo](https://insight-ai-app.vercel.app/) · [Architecture](#system-architecture) · [API & tRPC Contracts](#api--trpc-v11-contracts) · [Security Model](#security-model--trust-boundaries) · [Known Limitations](#known-limitations--roadmap)
 
 <img src="./public/Showcase.png" alt="InsightAI Landing, Capabilities, and Billing Showcase" width="100%" />
 
@@ -19,21 +22,22 @@ Citation-grounded PDF intelligence with isolated semantic RAG, real-time token s
 
 ---
 
-## Overview
+## Executive Summary
 
-**InsightAI** turns dense PDFs into cited, searchable conversations so researchers, students, and engineers can move from question to proof without losing the page.
+**InsightAI** turns dense PDFs into page-cited conversations inside an editorial split-pane workspace (`react-pdf` + streaming chat). Every uploaded document passes through SSRF-hardened HTTPS validation, 1-based page extraction (`pdf-parse`), overlapping `1200`/`200`-char chunking, and per-document **Pinecone namespace isolation** (keyed by bare `fileId`). When Pinecone or OpenAI keys are unavailable, retrieval automatically falls back to deterministic local FNV embeddings and JavaScript cosine similarity over PostgreSQL `Chunk.embedding` `jsonb` rows.
 
-Each uploaded document goes through SSRF-validated ingestion (`pdf-parse` + overlapping `chunkText` windows), is embedded via OpenAI `text-embedding-ada-002` into its own **Pinecone namespace (`file.id`)**, and is queried through a rate-limited streaming endpoint powered by `gpt-4o-mini` and PostgreSQL persistence via **Drizzle ORM**.
+---
 
-### Key Highlights (v2 Editorial Redesign)
+## Problem & Design Constraints
 
-- **Floating Morphing Navbar** (`src/components/site/navbar.tsx`): Scroll-adaptive glass container with animated `layoutId` hover pill, light/dark theme toggle, auth-aware actions, and mobile menu dialog.
-- **Editorial Hero & Live Chat Showcase** (`src/components/landing/Hero.tsx`, `HeroShowcase.tsx`): Display typography (`Geist` + `Instrument Serif`) paired with an interactive split-pane PDF reader and streaming citation demo (`[p. N]` click/hover jumps straight to the cited passage).
-- **Playable 6-Card Capabilities Bento** (`src/components/landing/CapabilitiesBento.tsx`): Touch-safe `hover-lift` cards wired to real product primitives — hoverable page citations, animated namespace routing, live `assertTrustedPdfUrl` SSRF validator, interactive `chunkText` overlap slider, pauseable token streaming, and PDF zoom/rotate controls.
-- **Under the Hood RAG Stepper** (`src/components/landing/WorkflowStepper.tsx`): Keyboard-navigable 4-stage pipeline walkthrough (*Upload & guard → Parse & chunk → Namespace embed → Cited stream*) with asymmetric blur-smoothed transitions.
-- **Split-Screen Workspace & Dashboard** (`src/components/workspace/`, `src/components/dashboard/`): Library management, drag-and-drop UploadThing or local demo uploads, Stripe billing portal, `react-pdf` controls, and persistent streaming chat.
+- **Answers without page provenance are hard to trust**: Summarizing whole PDFs drops the reader's anchor to the source text. Every retrieved chunk preserves its 1-based page number and feeds a prompt rule enforcing inline `[p. N]` citations.
+- **Multi-tenant vector bleed & orphaned embeddings**: Sharing one vector namespace across users risks cross-document retrieval leaks and messy deletes. Isolating every PDF in `index.namespace(fileId)` guarantees scoped top-4 retrieval and one-call namespace deletion alongside `ON DELETE CASCADE` SQL rows.
+- **PDF ingestion is a classic SSRF vector**: Passing remote document URLs directly into `fetch()` exposes loopback, RFC1918, and cloud metadata IPs. `assertTrustedPdfUrl()` enforces HTTPS-only allowlisted UploadThing hosts and re-validates every manual redirect hop (`max 3 redirects` / 4 fetches).
+- **Predictable key-free local evaluation**: Reviewers cloning the repo shouldn't hit blank screens without paid OpenAI/Pinecone credentials; `localEmbedding` + `buildFallbackAnswer()` keep RAG retrieval and streaming verifiable locally.
 
-### Visual Walkthrough
+---
+
+## Visual Walkthrough
 
 <div align="center">
   <img src="./public/insightai-studio.png" alt="InsightAI Split-Pane PDF and Streaming Citation Chat" width="100%" />
@@ -44,6 +48,7 @@ Each uploaded document goes through SSRF-validated ingestion (`pdf-parse` + over
   <img src="./public/Workflow.png" alt="InsightAI Four-Step Under the Hood RAG Stepper" width="49%" />
 </p>
 
+- **Landing demos note**: `CapabilitiesBento.tsx` wires **2 live production primitives** (`SecurityDemo` → real `assertTrustedPdfUrl`, `ChunkDemo` → real `chunkText`) alongside 4 interactive UI mocks (`CitationDemo`, `NamespaceDemo`, `StreamDemo`, `PdfControlsDemo`). `HeroShowcase.tsx` is a canned simulation of *Attention Is All You Need*.
 - **Full captures**: [`public/Showcase.png`](./public/Showcase.png) · [`public/Hero.png`](./public/Hero.png) · [`public/Features.png`](./public/Features.png) · [`public/Workflow.png`](./public/Workflow.png) · [`public/Pricing.png`](./public/Pricing.png) · [`public/insightai-studio.png`](./public/insightai-studio.png) · [`public/insightai-bento.png`](./public/insightai-bento.png)
 
 ---
@@ -54,35 +59,108 @@ Each uploaded document goes through SSRF-validated ingestion (`pdf-parse` + over
   <img src="./public/architecture.png" alt="InsightAI Document RAG and Streaming Workspace Architecture" width="100%" />
 </div>
 
-### Request & Data Lifecycle
+```mermaid
+flowchart LR
+  subgraph Client["01 · Client & Node Proxy"]
+    UI["Split-Pane Workspace\nreact-pdf + ChatWrapper"]
+    LAND["Landing / Pricing\n2 live guards + 4 UI demos"]
+    PROXY["src/proxy.ts (Node runtime)\nclerkMiddleware · 503 on /api,/trpc in prod"]
+  end
 
-1. **Upload & Quota Guard (`src/app/api/uploadthing/core.ts`, `src/app/api/upload/local/route.ts`)**
-   - Authenticates requests with Clerk (`getSessionUser`) and resolves the caller's Stripe subscription state before issuing upload routes (`freePdfUploader` up to `4MB`, `proPdfUploader` up to `16MB`).
-   - Enforces total document quotas (`10` PDFs on Free, `50` PDFs on Pro) and supports local disk storage when UploadThing keys are absent.
-2. **Shared Ingestion Pipeline (`src/lib/pdf-ingest.ts`)**
-   - Validates remote PDF URLs through `assertTrustedPdfUrl()` (`https:` only, `utfs.io` / `*.ufs.sh` / `uploadthing.com` plus optional `ALLOWED_DOCUMENT_HOSTS`, blocking loopback/RFC1918/link-local hosts).
-   - Extracts per-page text with `pdf-parse`, enforces plan page limits (`5` pages Free, `-1` unlimited sentinel Pro via `isPageLimitExceeded`), splits long pages into overlapping `1200`-char chunks with `200`-char overlap (`chunkText`), and upserts embeddings (`text-embedding-ada-002`) into Pinecone namespace `fileId`.
-3. **Streaming RAG Endpoint (`src/app/api/message/route.ts`)**
-   - Enforces authentication, sliding-window per-user rate limiting (`20` requests / `60s`), Zod bounds (`fileId` `1–64`, `message` `1–4000`), and ownership + `uploadStatus === "SUCCESS"` checks.
-   - Embeds the user question, queries the top `4` vector matches from Pinecone namespace `file.id`, fetches the latest `6` messages chronologically, streams `gpt-4o-mini` tokens back via `ReadableStream`, and persists the completed assistant answer to PostgreSQL.
-4. **Workspace & PDF Controls (`src/app/dashboard/[fileid]/page.tsx`)**
-   - Split-pane workspace combining `PdfRenderer` (`react-pdf` page jump, zoom, 90° rotation) and `ChatWrapper` (optimistic updates, error rollback, cursor pagination, status polling).
-5. **Subscriptions & Webhooks (`src/app/api/webhook/stripe/route.ts`)**
-   - Signature-verified webhook handling `checkout.session.completed`, `invoice.payment_succeeded`, and `customer.subscription.deleted`.
+  subgraph API["02 · Next.js 16.4 API Layer"]
+    UT["/api/uploadthing\n4 MB Free / 16 MB Pro · 10 / 50 PDFs"]
+    TRPC["/api/trpc/[trpc] (tRPC v11)\nsuperjson · Zod v4 · files/billing/sub/session"]
+    MSG["POST /api/message\n20 req/60s/user · raw text/plain stream"]
+    HOOK["POST /api/webhook/stripe\nHMAC verify · 4 basil events"]
+  end
+
+  subgraph Core["03 · RAG & Security Core"]
+    SSRF["assertTrustedPdfUrl()\nHTTPS allowlist · max 3 redirects (4 fetches)"]
+    ING["pdf-parse (1-based) + chunkText\n1200 chars / 200 overlap · idempotent"]
+    RET["topK=4 · bare fileId namespace\nFallback: PG jsonb cosineSimilarity()"]
+    PROMPT["<document_context> guard\ngpt-4o-mini (temp 0.2) · [p. N]"]
+  end
+
+  subgraph Data["04 · Data & External Providers"]
+    CLERK["Clerk Auth v7"]
+    CDN["UploadThing CDN\n(UTApi delete sync)"]
+    PC["Pinecone (1536-dim ada-002)"]
+    PG["PostgreSQL (pg.Pool + Drizzle 0.45)\nUser · File · Message · Chunk"]
+    OAI["OpenAI API"]
+    STR["Stripe (2025-08-27.basil)"]
+  end
+
+  UI --> PROXY --> MSG
+  UI --> UT --> SSRF --> ING --> RET --> PG
+  ING --> PC
+  MSG --> RET --> PROMPT --> OAI
+  PROMPT -->|"text/plain; charset=utf-8"| UI
+  UI --> TRPC --> PG
+  TRPC --> CDN
+  TRPC --> PC
+  PROXY --> CLERK
+  STR --> HOOK --> PG
+```
+
+### End-to-End Request Lifecycle
+
+1. **Upload & Quota Guard (`src/app/api/uploadthing/core.ts`, `route.ts`)**: Authenticates via Clerk (`getSessionUser` + `ensureUser`), checks total file quotas (`10` Free / `50` Pro), enforces `freePdfUploader` (`4 MB`) or `proPdfUploader` (`16 MB`), persists `file.ufsUrl ?? file.url`, and invokes `ingestPdf()` inline. Returns `503` if `UPLOADTHING_TOKEN` is unset (no local disk upload fallback).
+2. **SSRF-Hardened Ingestion (`src/lib/pdf-ingest.ts`, `src/lib/pdf-chunks.ts`, `src/lib/security.ts`)**: Re-validates URLs via `assertTrustedPdfUrl()` (HTTPS only, no credentials, `utfs.io` / `uploadthing.com` / `ufs.sh` + subdomains + `ALLOWED_DOCUMENT_HOSTS`), follows manual redirects (`max 3 redirects`, `30s` timeout), checks plan-scoped byte cap (`4 MB` Free / `16 MB` Pro), extracts 1-based pages via externalized `pdf-parse`, enforces page cap (`5` Free / `-1` unlimited Pro), splits with `1200`/`200` overlap (step `1000`), deletes prior chunks & Pinecone namespace for idempotency, then batch-inserts `Chunk` rows (`100`/batch) and upserts `1536`-dim `text-embedding-ada-002` vectors into bare namespace `fileId`.
+3. **Rate-Limited Streaming RAG (`src/app/api/message/route.ts`, `maxDuration = 60`)**: Enforces auth, `20 req / 60s / user` in-memory sliding window (`Retry-After` + `X-RateLimit-*`), `sendMessageValidator` (`fileId` `1–64`, `message` `1–4000`), ownership + `uploadStatus === "SUCCESS"` (`409` otherwise), retrieves `topK = 4` chunks (Pinecone → PostgreSQL `jsonb` cosine fallback), loads latest `6` messages (`3` user/assistant pairs), wraps excerpts (`<= 1800` chars) inside `<document_context>`, streams **`text/plain; charset=utf-8`** tokens (NOT SSE) from `gpt-4o-mini` (`temperature: 0.2`) or `buildFallbackAnswer()`, and persists the completed response.
+4. **Stripe `basil` Billing (`src/lib/stripe.ts`, `src/app/api/webhook/stripe/route.ts`)**: Uses API version `2025-08-27.basil` with legacy/basil compatibility helpers for `current_period_end` and `invoice.parent.subscription_details.subscription`. Verifies `constructEvent()` signatures for `checkout.session.completed`, `invoice.payment_succeeded`, `customer.subscription.updated`, and `customer.subscription.deleted`. Pro is `$12/mo` or `$96/yr` (`$8/mo`) with a `24h` grace window; webhook treats `active`, `trialing`, and `past_due` as active.
 
 ---
 
-## Tech Stack
+## API & tRPC v11 Contracts
 
-| Layer | Technology |
-| --- | --- |
-| Framework | Next.js `16.4` (App Router), React `19.2`, TypeScript `5.9` |
-| UI & Motion | Tailwind CSS v4, Radix UI, `motion` (`v15`), `lucide-react`, `geist`, `@fontsource/instrument-serif`, `next-themes`, `sonner` |
-| Auth | `@clerk/nextjs` (`v7`) with `ClerkSafe` key-free fallback mode |
-| API & Data | tRPC v11 (`superjson`), TanStack Query v5, Drizzle ORM (`0.45`), PostgreSQL (`pg`) |
-| Document Processing | `pdf-parse` (`1.1.1`), overlapping text chunker (`src/lib/pdf-chunks.ts`), `react-pdf` (`10.4`) |
-| AI & Vector Store | OpenAI (`text-embedding-ada-002` + `gpt-4o-mini`), `@pinecone-database/pinecone` |
-| Storage & Billing | UploadThing (`v7`) + local demo storage, Stripe SDK (`18.5`) |
+### HTTP Routes
+| Endpoint | Methods | Auth | Rate Limit | Validation / Bounds | Status Codes |
+| --- | --- | --- | --- | --- | --- |
+| `/api/health` | `GET` | None | None | DB `SELECT 1` | `200`, `500` |
+| `/api/uploadthing` | `GET`, `POST` | `uploadMiddleware` | None | PDF only; `4 MB` Free / `16 MB` Pro (`maxFileCount: 1`) | `503` if unconfigured |
+| `/api/message` | `POST` (`GET`→`405`) | `getSessionUser()` | `20 / 60s / user` | `fileId` `1–64`, `message` `1–4000`, `SUCCESS` status | `200` (`text/plain`), `400`, `401`, `404`, `405`, `409`, `429`, `500` |
+| `/api/webhook/stripe` | `POST` (`GET`→`405`) | HMAC `stripe-signature` | None | 4 `basil` events | `200`, `400`, `405`, `500`, `503` |
+| `/api/trpc/[trpc]` | `GET`, `POST` | Per-procedure | None | `superjson` + Zod v4 | tRPC standard codes |
+
+### tRPC Routers (`src/server/routers/index.ts`, `billing.ts`)
+- **`files`** (`protectedProcedure` + `ownedFile()`): `getUserFiles`, `getFile`, `getFileUploadStatus`, `deleteFile` (deletes `Chunk` rows, Pinecone namespace, `File` row, and calls `UTApi().deleteFiles()`), `retryFileProcessing`, `getFileMessages` (`limit 1–50`, cursor), `addMessage` (`text 1–8000`).
+- **`subscription`** (`protectedProcedure`): `get`, `uploadConfig`.
+- **`billing`** (`protectedProcedure`): `info`, `createCheckoutSession` (`monthly` \| `yearly`), `createCustomerPortal`.
+- **`session`** (`publicProcedure`): `current`.
+
+---
+
+## Database Schema (`src/db/schema.ts`, Drizzle `0.45.2`)
+
+Tables use PascalCase names; Stripe columns use `snake_case` (Prisma-compatible convention), while all other columns use `camelCase`. Connections use `pg.Pool` (SSL via `?sslmode=require` in `DATABASE_URL`).
+
+- **Enum**: `UploadStatus` (`PENDING`, `PROCESSING`, `FAILED`, `SUCCESS`).
+- **`"User"`**: `id`, `email` (unique), `stripe_customer_id`, `stripe_subscription_id`, `stripe_price_id`, `stripe_current_period_end`, `createdAt`.
+- **`"File"`**: `id`, `name`, `url`, `key?`, `uploadStatus`, `pageCount`, `errorMessage?`, `userId` (FK cascade), timestamps. Indexed on `(userId)`, `(userId, createdAt)`, `(key)`.
+- **`"Message"`**: `id`, `text`, `isUserMessage`, `fileId` (FK cascade), `userId` (FK cascade), timestamps. Indexed on `(fileId)`, `(fileId, createdAt)`, `(userId)`.
+- **`"Chunk"`**: `id`, `fileId` (FK cascade), `page`, `content`, `embedding` (`jsonb` `number[]`). Indexed on `(fileId)`.
+
+---
+
+## Security Model & Trust Boundaries
+
+- **HTTP Security Headers (`next.config.ts`)**: Applied globally to `/(.*)` — `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `X-DNS-Prefetch-Control: off`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- **Fail-Closed Production Proxy (`src/proxy.ts`)**: Node runtime `clerkMiddleware()` returns `503` on `/api/*` and `/trpc/*` (excluding `/api/health` and `/api/webhook/stripe`) if Clerk keys are missing/placeholder in production. Page routes fall through to `getSessionUser()` which also returns `null` (fail-closed).
+- **SSRF & Open-Redirect Defenses (`src/lib/security.ts`)**: `assertTrustedPdfUrl()` blocks credentials, non-HTTPS, numeric/hex IP tricks, loopback, RFC1918, link-local, CGNAT, and metadata hosts; `sanitizeRedirectOrigin()` protects `/auth-callback`.
+- **Prompt Injection Boundary**: Untrusted PDF text is delimited in `<document_context>...</document_context>` with system instructions to treat it strictly as quoted data.
+- **Error Redaction**: Server routes log raw errors and return static generic error strings; client-side `sanitizeClientError()` in `upload-modal.tsx` strips accidental secret patterns (`sk-`, `pcsk_`, `whsec_`, `postgres://`, `bearer`).
+
+---
+
+## Key Architectural Decisions & Trade-offs
+
+| Decision | Chosen Approach | Trade-off / Alternative Rejected |
+| --- | --- | --- |
+| **Vector isolation** | Bare `fileId` Pinecone namespace per PDF | Instant deletion & hard multi-tenant boundary; higher namespace count at massive scale |
+| **Fallback retrieval** | `localEmbedding` (256-dim FNV) + JS cosine over `jsonb` | Zero extra extensions (`pgvector` unnecessary) for small demos; slower at large chunk counts |
+| **Streaming protocol** | Raw `text/plain; charset=utf-8` `ReadableStream` | Simple browser `getReader()` decoding without SSE framing overhead |
+| **PDF parsing** | Externalized `pdf-parse` (`serverExternalPackages`) | Avoids heavy transitive ingestion SDKs; synchronous single-process CPU parse |
+| **Billing schema** | Stripe `2025-08-27.basil` + legacy fallback accessors | Resilient across webhook payload versions without breaking existing subscriptions |
 
 ---
 
@@ -91,92 +169,85 @@ Each uploaded document goes through SSRF-validated ingestion (`pdf-parse` + over
 ```text
 src/
   app/
-    page.tsx                     # Navbar, Hero + Showcase, Bento, Stepper, Pricing, FAQ, Footer
-    pricing/page.tsx             # Monthly/annual subscription tiers & FAQ flow
+    page.tsx                     # Editorial landing (Hero, Showcase, Bento, Stepper, Pricing, FAQ)
+    pricing/page.tsx             # Monthly/yearly pricing & FAQ
     auth-callback/page.tsx       # Open-redirect-safe user provisioning callback
     dashboard/
-      page.tsx                   # User PDF library & upload modal
-      billing/page.tsx           # Stripe subscription management portal
-      [fileid]/page.tsx          # Split-pane PDF renderer + streaming RAG chat workspace
+      page.tsx                   # PDF library, search (⌘K / /), status filters, upload/retry modals
+      billing/page.tsx           # Usage meters & Stripe Checkout / Portal
+      [fileid]/page.tsx          # Split-pane react-pdf reader + streaming chat workspace
     api/
-      health/route.ts            # Service health check
-      file/[fileid]/route.ts     # Authenticated file streaming route
-      message/route.ts           # Rate-limited Pinecone + OpenAI streaming endpoint
-      upload/local/route.ts      # Local demo upload fallback
-      uploadthing/               # Auth-gated file quotas & ingestion trigger
-      webhook/stripe/route.ts    # Stripe signature verification & DB sync
+      health/route.ts            # DB SELECT 1 check
+      message/route.ts           # Rate-limited RAG text/plain streaming endpoint (maxDuration=60)
+      uploadthing/               # Auth-gated 4 MB / 16 MB upload router (503 if unconfigured)
+      webhook/stripe/route.ts    # Signature-verified Stripe basil webhook (4 events)
       trpc/[trpc]/route.ts       # tRPC v11 handler
   components/
     site/                        # navbar.tsx, logo.tsx, faq.tsx, footer.tsx
     landing/                     # Hero.tsx, HeroShowcase.tsx, CapabilitiesBento.tsx, WorkflowStepper.tsx
     dashboard/                   # shell.tsx, upload-modal.tsx
     workspace/                   # DocumentWorkspace.tsx, PdfRenderer.tsx, ChatWrapper.tsx
-    ui/                          # Radix UI primitives
   db/
-    index.ts                     # PostgreSQL pool & Drizzle client
-    schema.ts                    # users, files, chunks, messages tables
+    index.ts                     # pg.Pool & Drizzle client
+    schema.ts                    # User, File, Message, Chunk + UploadStatus enum
   server/
-    trpc.ts                      # tRPC context & protected procedures
-    routers/                     # files, subscription, billing, session routers
+    trpc.ts                      # superjson context & protectedProcedure
+    routers/index.ts, billing.ts # files, subscription, session, billing routers
   lib/
-    pdf-ingest.ts                # Shared SSRF-safe PDF parse, chunk, embed, Pinecone upsert
-    pdf-chunks.ts                # Overlapping 1200/200 page chunk splitter
-    pdf-limits.ts                # Plan limit helpers (-1 unlimited sentinel support)
-    security.ts                  # SSRF host/URL validator, redirect allowlist, rate limiter
-    motion.ts                    # Unified spring, easing, and stagger tokens
-    storage.ts, usage.ts, stripe.ts, pinecone.ts, openai.ts, auth.ts
+    pdf-ingest.ts                # SSRF-safe fetch (max 3 redirects), parse, index, PG fallback
+    pdf-chunks.ts                # 1200 / 200 overlapping chunk splitter
+    pdf-limits.ts                # Plan quota helpers (-1 unlimited sentinel)
+    security.ts                  # SSRF guard, redirect sanitizer, sliding rate limiter
+    auth.ts, openai.ts, pinecone.ts, stripe.ts, usage.ts, motion.ts
+  proxy.ts                       # Node Clerk middleware + fail-closed 503 on API/tRPC in prod
 tests/
-  security.test.ts               # Node test suite for SSRF, redirect, quotas, limiter, chunks
+  security.test.ts               # 7 Node unit tests
 ```
 
 ---
 
 ## Environment Variables
 
-Copy [`.env.example`](./.env.example) to `.env`:
+Copy [`.env.example`](./.env.example) to `.env` (15 variables total):
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Optional | Clerk frontend publishable key (falls back to local mode) |
-| `CLERK_SECRET_KEY` | Optional | Clerk backend secret key |
-| `OPENAI_API_KEY` | Optional | OpenAI API key for embeddings & `gpt-4o-mini` |
-| `PINECONE_API_KEY` | Optional | Pinecone API key |
-| `PINECONE_INDEX` | Optional | Pinecone `1536`-dimension index name |
-| `UPLOADTHING_TOKEN` | Optional | UploadThing v7 token (falls back to local storage) |
-| `ALLOWED_DOCUMENT_HOSTS` | Optional | Comma-separated extra trusted HTTPS hosts for PDF ingestion |
-| `STRIPE_SECRET_KEY` | Optional | Stripe secret API key |
-| `STRIPE_WEBHOOK_SECRET` | Optional | Stripe webhook signing secret |
+| `DATABASE_URL` | Yes | PostgreSQL DSN (include `?sslmode=require` for managed hosts) |
 | `NEXT_PUBLIC_APP_URL` | Yes | Canonical app URL (`http://localhost:3000` locally) |
+| `UPLOADTHING_TOKEN` | Yes (for uploads) | UploadThing v7 token (`503` without it) |
+| `ALLOWED_DOCUMENT_HOSTS` | Optional | Extra comma-separated HTTPS hosts for PDF ingestion |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Prod | Clerk v7 keys (fail-closed `503` on API/tRPC in prod if absent) |
+| `OPENAI_API_KEY` | Optional | `text-embedding-ada-002` + `gpt-4o-mini` (local fallback if absent) |
+| `PINECONE_API_KEY`, `PINECONE_INDEX` | Optional | `1536`-dim index (defaults to `insightai`; PG cosine fallback if absent) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional | Stripe `2025-08-27.basil` API & webhook signing |
+| `STRIPE_PRO_MONTHLY_PRICE_ID`, `STRIPE_PRO_YEARLY_PRICE_ID` | Optional | Live Pro price IDs |
+| `STRIPE_PRO_MONTHLY_PRICE_ID_TEST`, `STRIPE_PRO_YEARLY_PRICE_ID_TEST` | Optional | Test Pro price IDs (auto-selected when key starts with `sk_test_`) |
 
 ---
 
 ## Local Development & Verification
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Configure environment variables
 cp .env.example .env
-
-# 3. Push Drizzle schema to PostgreSQL
 npx drizzle-kit push
-
-# 4. Run tests, TypeScript check, and ESLint
-npm test
-npm run typecheck
-npm run lint
-
-# 5. Start development server
+npm test          # 7/7 Node unit tests (tests/security.test.ts)
+npm run typecheck # tsc --noEmit
+npm run lint      # eslint .
 npm run dev
 ```
 
-### Verification Snapshot
+**Test scope note**: `tests/security.test.ts` covers `isPrivateOrReservedHost`, `assertTrustedPdfUrl`, `sanitizeRedirectOrigin`, `isPageLimitExceeded`, `createRateLimiter`, `sendMessageValidator`, and `chunkText` / `chunkPages`. End-to-end Clerk, UploadThing, Pinecone, OpenAI, and Stripe webhook flows are not yet covered by automated integration tests.
 
-- `npm test`: `7/7` Node unit tests passing (`isPrivateOrReservedHost`, `assertTrustedPdfUrl`, `sanitizeRedirectOrigin`, `isPageLimitExceeded`, `createRateLimiter`, `sendMessageValidator`, `chunkText`)
-- `npm run typecheck`: `tsc --noEmit` exited with code `0`
-- `npm run lint`: `eslint .` reported zero errors and zero warnings
+---
+
+## Known Limitations & Roadmap
+
+1. **No local disk upload fallback**: Without `UPLOADTHING_TOKEN`, `/api/uploadthing` returns `503` — uploads require a real UploadThing token.
+2. **In-memory rate limiter**: `messageRateLimiter` (`20 req / 60s / user`) runs in an in-memory `Map` and is not shared across serverless isolates; migrate to Redis/Upstash for multi-region enforcement.
+3. **Minor code hygiene**: `deleteFile` in `src/server/routers/index.ts` deletes chunks & Pinecone namespace twice (`deleteFileChunks()` repeats both); `File.errorMessage` is never populated on ingestion failure; `src/proxy.ts` matcher lists an unused `/profile(.*)` path; `files.addMessage` caps text at `8000` chars vs `/api/message`'s `4000`; `WorkflowStepper.tsx` hardcodes last chunk as `242` chars instead of `842` for `3,842` chars with `200` overlap; `trpc.ts` places generic `Error.message` under a field named `zodError`.
+4. **No `pgvector` or CSP header**: Fallback cosine similarity runs in JS over `jsonb` embeddings (fine for small PDFs, not multi-thousand-page corpora), and `next.config.ts` does not yet emit a `Content-Security-Policy`.
+5. **Lockfile versions**: `pdf-parse` resolves to `1.1.4` and `react-pdf` to `10.5.0` in `package-lock.json`.
 
 ---
 
